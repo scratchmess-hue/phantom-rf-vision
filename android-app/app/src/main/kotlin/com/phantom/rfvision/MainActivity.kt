@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * PHANTOM // VISIONLESS VISION v4.0 — Real-Time Inaudible Ultrasonic + All-Sensor 3D House Mapper.
+ * PHANTOM // VISIONLESS VISION v5.0 — Semantic 3D Spatial SLAM, Multi-Life Tracker & Machine Spectrum.
  */
 class MainActivity : ComponentActivity() {
 
@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private var isRecording by mutableStateOf(false)
     private var recordingSeconds by mutableIntStateOf(0)
     private var sonarPowerMode by mutableStateOf(SonarPowerMode.MAX)
+    private var blindGuideEnabled by mutableStateOf(false)
     private var lastExport by mutableStateOf<ExportResult?>(null)
     private var shutterFlashTrigger by mutableIntStateOf(0)
     private var sweepTrigger by mutableIntStateOf(0)
@@ -108,6 +109,7 @@ class MainActivity : ComponentActivity() {
                     isRecording = isRecording,
                     recordingSeconds = recordingSeconds,
                     sonarPowerMode = sonarPowerMode,
+                    blindGuideEnabled = blindGuideEnabled,
                     lastExport = lastExport,
                     shutterFlashTrigger = shutterFlashTrigger,
                     sweepTrigger = sweepTrigger,
@@ -126,6 +128,10 @@ class MainActivity : ComponentActivity() {
                         val modes = SonarPowerMode.entries
                         sonarPowerMode = modes[(sonarPowerMode.ordinal + 1) % modes.size]
                         sonarEngine.powerMode = sonarPowerMode
+                        hapticEngine.pulseModeTick()
+                    },
+                    onToggleBlindGuide = {
+                        blindGuideEnabled = !blindGuideEnabled
                         hapticEngine.pulseModeTick()
                     },
                     onShareExport = { exportManager.shareExport(it) },
@@ -229,6 +235,8 @@ class MainActivity : ComponentActivity() {
                     if (nextSlam.epochIndex % 3 == 0) {
                         slamEngine.saveSparseMap(mapPersistFile)
                     }
+                } else if (blindGuideEnabled && nextSlam.sonarLocked && nextSlam.nearestBounceM > 0.1f) {
+                    hapticEngine.pulseObstacleGuide(nextSlam.nearestBounceM)
                 } else if (nextSlam.dynamicClusters.isNotEmpty() && nextRfFrame.justLocked) {
                     hapticEngine.pulsePresenceHeartbeat()
                 }

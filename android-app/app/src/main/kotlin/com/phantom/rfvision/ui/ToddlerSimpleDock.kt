@@ -231,6 +231,7 @@ private fun ModeOrbButton(
         VisionMode.GHOST -> PhantomColors.PhosphorCyan
         VisionMode.HEAT -> PhantomColors.GhostAmber
         VisionMode.MESH -> PhantomColors.BruisedViolet
+        VisionMode.SPECTRUM -> PhantomColors.SpectralMint
         VisionMode.BONES -> PhantomColors.SpectralWhite
     }
 
@@ -271,6 +272,23 @@ private fun ModeOrbButton(
                         val pos = step * 0.5f + i * step
                         drawLine(orbColor, Offset(pos, step * 0.3f), Offset(pos, size.height - step * 0.3f), 1.5.dp.toPx())
                         drawLine(orbColor, Offset(step * 0.3f, pos), Offset(size.width - step * 0.3f, pos), 1.5.dp.toPx())
+                    }
+                }
+                VisionMode.SPECTRUM -> {
+                    // Machine-vision 5-bar RF/ultrasonic waterfall spectrogram glyph
+                    val heights = floatArrayOf(0.38f, 0.82f, 0.56f, 0.94f, 0.44f)
+                    val barW = size.width / 6.5f
+                    val baseY = size.height * 0.86f
+                    for (i in heights.indices) {
+                        val x = barW * (i + 1.25f)
+                        val barH = size.height * 0.72f * heights[i]
+                        val col = if (i == 1 || i == 3) PhantomColors.GhostAmber else orbColor
+                        drawLine(
+                            color = col,
+                            start = Offset(x, baseY),
+                            end = Offset(x, baseY - barH),
+                            strokeWidth = 2.2.dp.toPx(),
+                        )
                     }
                 }
                 VisionMode.BONES -> {

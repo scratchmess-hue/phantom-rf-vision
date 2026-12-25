@@ -58,6 +58,8 @@ data class AcousticSonarSnapshot(
     val audibleAzimuthRad: Float = 0f,   // Stereo passive sound direction of arrival
     val rangeProfile64: FloatArray = FloatArray(64), // True SNR-normalized 0.35m..10m wall bounce trace
     val mtiProfile64: FloatArray = FloatArray(64),   // True Complex-Phase MTI moving-target trace
+    val waterfallRange32x64: FloatArray = FloatArray(32 * 64), // Rolling 32-frame ultrasonic B-scan waterfall
+    val waterfallMti32x64: FloatArray = FloatArray(32 * 64),   // Rolling 32-frame complex-MTI micro-Doppler waterfall
     val peaks: List<AcousticBouncePeak> = emptyList(),
     val nearestWallMeters: Float = 0f,
     val peakSnrDb: Float = 0f,
@@ -171,6 +173,8 @@ class AcousticSonarEngine(private val context: Context) {
     private val staticBinRe = FloatArray(PROFILE_BINS)
     private val staticBinIm = FloatArray(PROFILE_BINS)
     private val staticBinMag = FloatArray(PROFILE_BINS)
+    private val waterfallRange = FloatArray(32 * PROFILE_BINS)
+    private val waterfallMti = FloatArray(32 * PROFILE_BINS)
     private var staticReady = false
 
     @Volatile
@@ -223,6 +227,8 @@ class AcousticSonarEngine(private val context: Context) {
         java.util.Arrays.fill(staticBinRe, 0f)
         java.util.Arrays.fill(staticBinIm, 0f)
         java.util.Arrays.fill(staticBinMag, 0f)
+        java.util.Arrays.fill(waterfallRange, 0f)
+        java.util.Arrays.fill(waterfallMti, 0f)
         staticReady = false
     }
 
@@ -390,14 +396,14 @@ class AcousticSonarEngine(private val context: Context) {
             staticReady = true
         }
 
-        // 4. 1D Ordered-Statistic CFAR (OS-CFAR): extract ONLY verified physical reflection peaks!
+        // 4. 1D Ordered-Statistic CFAR (OS-CFAR) + Acoustic Double-Bounce Multipath Suppressor!
         val peaks = ArrayList<AcousticBouncePeak>(8)
         var nearestWall = 0f
         if (directLocked) {
             val neighbors = FloatArray(8)
             for (b in 2 until PROFILE_BINS - 2) {
                 val snr = snrDbBins[b]
-                if (snr < 6.5f) continue
+                if (snr < 7.2f) continue
                 if (snr < snrDbBins[b - 1] || snr < snrDbBins[b + 1]) continue
 
                 var nCnt = 0
@@ -409,10 +415,18 @@ class AcousticSonarEngine(private val context: Context) {
                 val localSlice = neighbors.copyOf(nCnt).also { it.sort() }
                 val localMedian = if (nCnt > 0) localSlice[nCnt / 2] else 2f
 
-                // Require +4.5 dB prominence above surrounding ultrasonic floor -> zero false clutter!
-                if (snr > localMedian + 4.5f) {
+                // Require +5.0 dB prominence above local ultrasonic floor
+                if (snr > localMedian + 5.0f) {
                     val rMeters = MIN_RANGE_M + (b + 0.5f) * binSpanM
-                    val isMoving = mtiNorm[b] > 0.34f
+                    // Suppress collinear double/triple acoustic multipath reverberation ghosts (r ~ 2*r0 or 3*r0)
+                    val isHarmonicGhost = peaks.any { prev ->
+                        val near2x = abs(rMeters - prev.rangeMeters * 2f) < 0.30f
+                        val near3x = abs(rMeters - prev.rangeMeters * 3f) < 0.35f
+                        (near2x || near3x) && snr < prev.snrDb + 3.0f
+                    }
+                    if (isHarmonicGhost) continue
+
+                    val isMoving = mtiNorm[b] > 0.38f
                     peaks.add(
                         AcousticBouncePeak(
                             rangeMeters = rMeters,
@@ -428,6 +442,12 @@ class AcousticSonarEngine(private val context: Context) {
                 }
             }
             peaks.sortByDescending { it.snrDb }
+
+            // Scroll 32-row ultrasonic B-scan & MTI waterfalls for real-time Machine Spectrum View
+            System.arraycopy(waterfallRange, PROFILE_BINS, waterfallRange, 0, 31 * PROFILE_BINS)
+            System.arraycopy(profileNorm, 0, waterfallRange, 31 * PROFILE_BINS, PROFILE_BINS)
+            System.arraycopy(waterfallMti, PROFILE_BINS, waterfallMti, 0, 31 * PROFILE_BINS)
+            System.arraycopy(mtiNorm, 0, waterfallMti, 31 * PROFILE_BINS, PROFILE_BINS)
         }
 
         return AcousticSonarSnapshot(
@@ -441,6 +461,8 @@ class AcousticSonarEngine(private val context: Context) {
             audibleAzimuthRad = passiveAzimuth,
             rangeProfile64 = profileNorm,
             mtiProfile64 = mtiNorm,
+            waterfallRange32x64 = waterfallRange.copyOf(),
+            waterfallMti32x64 = waterfallMti.copyOf(),
             peaks = peaks.take(6),
             nearestWallMeters = nearestWall,
             peakSnrDb = maxPeakSnr,

@@ -11,6 +11,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import com.phantom.rfvision.dsp.DoorwayPortal3D
 import com.phantom.rfvision.dsp.MoverClass
 import com.phantom.rfvision.dsp.PhantomFrame
 import com.phantom.rfvision.dsp.RealDynamicCluster3D
@@ -27,18 +28,27 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Four unmistakable visual realms cycled by the bottom-left Mode Orb. */
+/** Five unmistakable tactile visual realms cycled by the bottom-left Mode Orb. */
 enum class VisionMode(val label: String) {
-    GHOST("3D MAP"), // Full Progressive 3D Voxel House + Wall Contours + Live Bounce Cone + Moving Targets
-    HEAT("HEAT"),    // 3D Floor Thermal/Acoustic-RF Energy Map + Volumetric Living Heat Plumes
-    MESH("MESH"),    // Pure 3D Architectural Wall Wireframe + Voxel Pillars + Range Rings (2m–10m)
-    BONES("LIVE"),   // Pitch-Black Isolation: Raw Dynamic MTI Echo Clusters + Measured Moving Skeletons / Pets
+    GHOST("3D MAP"),     // Full Progressive Semantic 3D House + Extruded Walls + Furniture + Doorways + Multi-Life
+    HEAT("HEAT"),        // 3D Floor FLIR/Spectral Energy + Multi-Target Volumetric Living Plumes
+    MESH("MESH"),        // Pure 3D Architectural LiDAR Wireframe + Wall Curtains + Range Rings
+    SPECTRUM("SPECTRUM"),// Raw Machine-Vision Spectrum: Live Ultrasonic B-Scan + Complex-MTI + RF Waterfalls!
+    BONES("LIVE"),       // Pitch-Black Isolation: Corroborated Multi-Human / Pet Clusters + Velocity Vectors
+}
+
+/** Three interactive 3D camera projections cycled cleanly by double-tapping the viewport. */
+enum class CameraPreset(val label: String) {
+    CHASE_3D("CHASE 3D"),
+    ISO_3D("ISO 3D"),
+    FLOORPLAN("PLAN 2D"),
 }
 
 data class Camera3DState(
     val orbitYawRad: Float = 0f,
     val orbitPitchRad: Float = 0f,
     val zoom: Float = 1.0f,
+    val preset: CameraPreset = CameraPreset.CHASE_3D,
 )
 
 /**
@@ -62,6 +72,10 @@ class GhostRenderer {
     private val grid = TomographyMathEngine.GRID
     private val heatmapPixels = IntArray(grid * grid)
     private val heatmapBitmap = Bitmap.createBitmap(grid, grid, Bitmap.Config.ARGB_8888)
+    private val waterfallPixels = IntArray(32 * 64)
+    private val waterfallBitmap = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+    private val rfSpecPixels = IntArray(32 * 64)
+    private val rfSpecBitmap = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
     private val thermalLut = buildFlirSpectralLut()
     private val floorWarpMatrix = Matrix()
     private val srcQuad = floatArrayOf(0f, 0f, grid.toFloat(), 0f, grid.toFloat(), grid.toFloat(), 0f, grid.toFloat())
@@ -174,20 +188,38 @@ class GhostRenderer {
         val wf = width.toFloat()
         val hf = height.toFloat()
 
-        // Camera smoothly follows user's real 3D compass yaw + optional touch orbit
+        // 0. Pitch-black obsidian void (#030406)
+        canvas.drawColor(Color.rgb(3, 4, 6))
+
+        // Dedicated Full-Screen Machine Spectrum View ("What the machine sees in the spectrum")
+        if (mode == VisionMode.SPECTRUM) {
+            drawMachineSpectrumScreen(canvas, wf, hf, frame, slam, timeSec, fps)
+            drawCrtAtmosphere(canvas, wf, hf, timeSec)
+            return
+        }
+
+        // Apply interactive Camera Preset (CHASE 3D / ISO 3D / TOP-DOWN FLOORPLAN 2D)
+        val presetElevBias = when (cameraState.preset) {
+            CameraPreset.CHASE_3D -> 0f
+            CameraPreset.ISO_3D -> 0.34f
+            CameraPreset.FLOORPLAN -> 1.02f
+        }
+        val presetZoomBias = when (cameraState.preset) {
+            CameraPreset.CHASE_3D -> 1.0f
+            CameraPreset.ISO_3D -> 0.85f
+            CameraPreset.FLOORPLAN -> 0.72f
+        }
         val camYaw = slam.phoneYawRad + cameraState.orbitYawRad
-        val camPitch = (-slam.phonePitchRad * 0.25f + cameraState.orbitPitchRad).coerceIn(-0.42f, 0.58f)
+        val camPitch = (-slam.phonePitchRad * 0.25f + cameraState.orbitPitchRad + presetElevBias).coerceIn(-0.42f, 1.38f)
         val cam = Camera3D(
             wf, hf,
             focusX = slam.phonePoseWorld.x,
             focusY = slam.phonePoseWorld.y,
             yawRad = camYaw,
             pitchRad = camPitch,
-            zoom = cameraState.zoom,
+            zoom = cameraState.zoom * presetZoomBias,
         )
 
-        // 0. Pitch-black obsidian void (#030406)
-        canvas.drawColor(Color.rgb(3, 4, 6))
         drawAmbientDepthBackdrop(canvas, wf, hf, frame.fieldEnergy, timeSec)
 
         // 1. 3D ±10m Polar House Coordinate Floor Grid & 2m/4m/6m/8m/10m Range Rings
@@ -200,10 +232,11 @@ class GhostRenderer {
             draw3DFloorEnergyField(canvas, cam, frame, slam, mode)
         }
 
-        // 3. Progressively Built 3D House: Explored Floor Corridor + Extruded 3D Wall Planes + Voxels
+        // 3. Progressively Built 3D House: Explored Floor Corridor + Extruded 3D Wall Planes + Doorways + Voxels
         if (mode != VisionMode.BONES) {
             drawExploredFloorAndWalkPath(canvas, cam, slam)
             drawCommitted3DWallPanels(canvas, cam, slam, mode)
+            drawCommittedDoorways3D(canvas, cam, slam)
             drawCommitted3DHouseVoxels(canvas, cam, slam, mode, timeSec)
         }
 
@@ -409,6 +442,20 @@ class GhostRenderer {
                     strokePaint.color = Color.argb(confAlpha, r, g, b)
                     canvas.drawRect(p.sx - sz, p.sy - sz * 0.85f, p.sx + sz, p.sy + sz * 0.85f, strokePaint)
                 }
+                VoxelKind.FURNITURE -> {
+                    // Mid-low furniture (sofas, tables, beds, desks) -> translucent spectral violet 3D block!
+                    val pFloor = cam.project(v.x, v.y, 0.02f)
+                    if (pFloor.visible) {
+                        strokePaint.strokeWidth = max(1.0f, sz * 0.18f)
+                        strokePaint.color = Color.argb((confAlpha * 0.45f).toInt(), 148, 72, 245)
+                        canvas.drawLine(pFloor.sx, pFloor.sy, p.sx, p.sy, strokePaint)
+                    }
+                    fillPaint.color = Color.argb((confAlpha * 0.55f).toInt(), 138, 62, 232)
+                    canvas.drawRect(p.sx - sz * 1.05f, p.sy - sz * 0.7f, p.sx + sz * 1.05f, p.sy + sz * 0.7f, fillPaint)
+                    strokePaint.strokeWidth = 1.1f
+                    strokePaint.color = Color.argb(confAlpha, 192, 130, 255)
+                    canvas.drawRect(p.sx - sz * 1.05f, p.sy - sz * 0.7f, p.sx + sz * 1.05f, p.sy + sz * 0.7f, strokePaint)
+                }
                 VoxelKind.MAGNETIC_METAL -> {
                     // Ferromagnetic appliance / metal door / wiring anomaly (emerald-violet diamond)
                     val pulse = 0.88f + 0.12f * sin(timeSec * 4.5f + v.x)
@@ -432,6 +479,141 @@ class GhostRenderer {
                 }
             }
         }
+    }
+
+    /** Draws navigable architectural Doorway Portals inferred between room wall clusters. */
+    private fun drawCommittedDoorways3D(canvas: Canvas, cam: Camera3D, slam: SlamSceneState) {
+        if (slam.doorways3d.isEmpty()) return
+        strokePaint.strokeWidth = 1.8f
+        strokePaint.color = Color.argb(175, 76, 255, 198)
+        for (d in slam.doorways3d) {
+            val halfW = d.widthM * 0.5f
+            val dx = cos(d.yawRad) * halfW
+            val dy = sin(d.yawRad) * halfW
+            val h = 2.05f
+            drawLine3D(canvas, cam, Vec3(d.x - dx, d.y - dy, 0.04f), Vec3(d.x - dx, d.y - dy, h))
+            drawLine3D(canvas, cam, Vec3(d.x + dx, d.y + dy, 0.04f), Vec3(d.x + dx, d.y + dy, h))
+            drawLine3D(canvas, cam, Vec3(d.x - dx, d.y - dy, h), Vec3(d.x + dx, d.y + dy, h))
+        }
+    }
+
+    /**
+     * MACHINE SPECTRUM VIEW ("What the Machine Actually Sees"):
+     * Full-screen real-time 3-band waterfall spectrograms:
+     * 1. Ultrasonic 18.4–22.8 kHz B-Scan Range Waterfall (0.35m – 10.0m walls & reflections)
+     * 2. Complex Phase-Aware MTI Micro-Doppler Waterfall (sub-mm living breathing & movement)
+     * 3. Multi-Band RF Tensor Waterfall (Wi-Fi / RTT / 5G-LTE / BLE live perturbation matrix)
+     */
+    private fun drawMachineSpectrumScreen(
+        canvas: Canvas,
+        wf: Float,
+        hf: Float,
+        frame: PhantomFrame,
+        slam: SlamSceneState,
+        timeSec: Float,
+        fps: Int,
+    ) {
+        val pad = wf * 0.055f
+        val innerW = wf - pad * 2f
+        val topStart = hf * 0.105f
+        val usableH = hf * 0.67f
+        val gap = hf * 0.025f
+        val panelH = (usableH - gap * 2f) / 3f
+
+        hudPaint.textSize = (wf * 0.027f).coerceIn(21f, 32f)
+        hudDimPaint.textSize = (wf * 0.022f).coerceIn(17f, 26f)
+
+        // Header line
+        canvas.drawText(
+            "MACHINE SPECTRUM // ${slam.activeSensorsCount} SENSORS · ${fps} FPS",
+            pad, topStart - hf * 0.018f, hudPaint,
+        )
+
+        // Panel 1: Ultrasonic B-Scan Range Waterfall (32 time frames x 64 range bins 0.35m..10m)
+        drawWaterfallPanel(
+            canvas = canvas,
+            left = pad, top = topStart, width = innerW, height = panelH,
+            title = "1. ULTRASONIC 18.4–22.8 kHz B-SCAN (0.35m – 10.0m)",
+            rightTag = if (slam.nearestBounceM > 0f) "WALL ${"%.2f".format(slam.nearestBounceM)}m (+${"%.0f".format(slam.peakSnrDb)}dB)" else "SCANNING",
+            data32x64 = slam.waterfallRange32x64,
+            pixels = waterfallPixels,
+            bmp = waterfallBitmap,
+            accentColor = Color.rgb(0, 240, 255),
+        )
+
+        // Panel 2: Complex Phase-MTI Micro-Doppler Waterfall (Living motion / breathing isolation)
+        val y2 = topStart + panelH + gap
+        drawWaterfallPanel(
+            canvas = canvas,
+            left = pad, top = y2, width = innerW, height = panelH,
+            title = "2. COMPLEX-PHASE MTI MICRO-DOPPLER (LIFE / PET MOTION)",
+            rightTag = "MOVERS:${slam.dynamicClusters.size} · ${if (slam.mtiStabilized) "STEADY" else "PANNING"}",
+            data32x64 = slam.waterfallMti32x64,
+            pixels = waterfallPixels,
+            bmp = waterfallBitmap,
+            accentColor = Color.rgb(255, 185, 70),
+        )
+
+        // Panel 3: Multi-Band RF Standardized Tensor Spectrogram (Wi-Fi + Cellular + BLE composite)
+        val y3 = y2 + panelH + gap
+        val rfComposite = FloatArray(32 * 64)
+        val t4 = frame.modalityTensor4x32x64
+        for (i in 0 until 32 * 64) {
+            val v = max(max(t4[i], t4[2048 + i]), max(t4[4096 + i], t4[6144 + i]))
+            rfComposite[i] = v
+        }
+        drawWaterfallPanel(
+            canvas = canvas,
+            left = pad, top = y3, width = innerW, height = panelH,
+            title = "3. MULTI-BAND RF TENSOR (WIFI:${frame.telemetry.wifiCount} · ${frame.telemetry.cellRat}:${frame.telemetry.cellCount} · BLE:${frame.telemetry.bleCount})",
+            rightTag = "MAG:${"%.1f".format(frame.telemetry.magDeltaUt)}uT · MASK:${frame.telemetry.activeModalityMask}",
+            data32x64 = rfComposite,
+            pixels = rfSpecPixels,
+            bmp = rfSpecBitmap,
+            accentColor = Color.rgb(165, 98, 255),
+        )
+    }
+
+    private fun drawWaterfallPanel(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        title: String,
+        rightTag: String,
+        data32x64: FloatArray,
+        pixels: IntArray,
+        bmp: Bitmap,
+        accentColor: Int,
+    ) {
+        val headerH = 26f
+        hudDimPaint.color = accentColor
+        canvas.drawText(title, left, top + 18f, hudDimPaint)
+        hudDimPaint.color = Color.argb(185, 210, 245, 255)
+        canvas.drawText(rightTag, left + width - hudDimPaint.measureText(rightTag), top + 18f, hudDimPaint)
+
+        for (i in 0 until 32 * 64) {
+            val v = data32x64[i].coerceIn(0f, 1f)
+            val argb = thermalLut[(v * 255f).toInt().coerceIn(0, 255)]
+            pixels[i] = (argb and 0x00FFFFFF) or (255 shl 24)
+        }
+        bmp.setPixels(pixels, 0, 64, 0, 0, 64, 32)
+
+        val rect = RectF(left, top + headerH, left + width, top + height)
+        bitmapPaint.alpha = 255
+        canvas.drawBitmap(bmp, null, rect, bitmapPaint)
+
+        // Subtle 2m, 4m, 6m, 8m vertical range ticks + border
+        strokePaint.strokeWidth = 1.0f
+        strokePaint.color = Color.argb(45, 0, 240, 255)
+        for (k in 1..4) {
+            val gx = left + width * (k / 5f)
+            canvas.drawLine(gx, rect.top, gx, rect.bottom, strokePaint)
+        }
+        strokePaint.strokeWidth = 1.3f
+        strokePaint.color = Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        canvas.drawRect(rect, strokePaint)
     }
 
     /** Renders explored floor footprint + user's cyan breadcrumb walk path through rooms. */
@@ -667,14 +849,25 @@ class GhostRenderer {
     ) {
         val alpha = (cluster.confidence * 235f).toInt().coerceIn(45, 245)
 
-        // 1. Grounded 3D floor target halo + honest classification tag ("HUMAN" or "LOW / PET")
+        // 1. Grounded 3D floor target halo + velocity vector arrow + honest class label
         val pulse = 0.90f + 0.10f * sin(timeSec * 4.2f + cluster.id)
-        val ringCol = if (cluster.moverClass == MoverClass.LOW_MOVER) {
-            Color.argb(alpha, 255, 190, 68)
-        } else {
-            Color.argb(alpha, 0, 245, 255)
+        val ringCol = when (cluster.moverClass) {
+            MoverClass.LOW_MOVER -> Color.argb(alpha, 255, 190, 68)
+            MoverClass.HUMAN_SEATED -> Color.argb(alpha, 92, 255, 224)
+            MoverClass.HUMAN_MOVER -> Color.argb(alpha, 0, 245, 255)
         }
         draw3DFloorRing(canvas, cam, cluster.center.x, cluster.center.y, 0.03f, cluster.radiusMeters * pulse, ringCol, 2.0f)
+
+        // Real velocity heading vector arrow when moving (> 0.18 m/s)
+        val speed = hypot(cluster.velocity.x, cluster.velocity.y)
+        if (speed > 0.18f) {
+            val scaleV = min(1.3f, speed * 0.85f)
+            val vFrom = Vec3(cluster.center.x, cluster.center.y, 0.06f)
+            val vTo = Vec3(cluster.center.x + (cluster.velocity.x / speed) * scaleV, cluster.center.y + (cluster.velocity.y / speed) * scaleV, 0.06f)
+            strokePaint.strokeWidth = 2.4f
+            strokePaint.color = ringCol
+            drawLine3D(canvas, cam, vFrom, vTo)
+        }
 
         val floorPt = cam.project(cluster.center.x, cluster.center.y, 0.03f)
         if (floorPt.visible) {

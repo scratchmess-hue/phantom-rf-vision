@@ -66,6 +66,23 @@ class HapticEngine(context: Context) {
         vibrateOneShot(35L, 145)
     }
 
+    private var lastGuidePulseMs = 0L
+
+    /**
+     * Eyes-Free Ultrasonic Blind-Cane Proximity Tactile Guidance:
+     * Pulses faster & stronger as a physical obstacle approaches inside 1.8 meters.
+     */
+    fun pulseObstacleGuide(distanceMeters: Float) {
+        if (distanceMeters <= 0.05f || distanceMeters > 1.85f) return
+        val now = System.currentTimeMillis()
+        val intervalMs = (160f + ((distanceMeters - 0.35f) / 1.50f).coerceIn(0f, 1f) * 620f).toLong()
+        if (now - lastGuidePulseMs < intervalMs) return
+        lastGuidePulseMs = now
+        val amp = (235f - ((distanceMeters - 0.35f) / 1.50f).coerceIn(0f, 1f) * 145f).toInt().coerceIn(75, 240)
+        val dur = if (distanceMeters < 0.75f) 42L else 20L
+        vibrateOneShot(dur, amp)
+    }
+
     private fun vibrateOneShot(ms: Long, amplitude: Int) {
         val v = vibrator ?: return
         if (!v.hasVibrator()) return

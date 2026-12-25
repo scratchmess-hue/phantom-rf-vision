@@ -3,7 +3,7 @@ package com.phantom.rfvision.render
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -88,6 +89,8 @@ fun GhostShaderCanvas(
     var liveFps by remember { mutableIntStateOf(60) }
     var orbitYaw by remember { mutableFloatStateOf(0f) }
     var orbitPitch by remember { mutableFloatStateOf(0f) }
+    var zoomScale by remember { mutableFloatStateOf(1.0f) }
+    var cameraPreset by remember { mutableStateOf(CameraPreset.CHASE_3D) }
 
     LaunchedEffect(Unit) {
         var startNanos = 0L
@@ -132,32 +135,33 @@ fun GhostShaderCanvas(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = {
+                            // Double-tap smoothly cycles 3D camera presets (CHASE 3D -> ISO 3D -> PLAN 2D) & resets orbit!
+                            val presets = CameraPreset.entries
+                            cameraPreset = presets[(cameraPreset.ordinal + 1) % presets.size]
                             orbitYaw = 0f
                             orbitPitch = 0f
+                            zoomScale = 1.0f
                         },
                     )
                 }
                 .pointerInput(Unit) {
-                    var topRightPull = false
-                    var downAccum = 0f
-                    detectDragGestures(
-                        onDragStart = { start ->
-                            downAccum = 0f
-                            topRightPull = start.x > size.width * 0.55f && start.y < size.height * 0.28f
-                        },
-                        onDrag = { _, dragAmount ->
-                            if (topRightPull) {
-                                downAccum += dragAmount.y
-                                if (downAccum > 68f) {
-                                    topRightPull = false
-                                    onRevealTelemetry()
-                                }
-                            } else {
-                                orbitYaw = (orbitYaw + dragAmount.x * 0.0042f).coerceIn(-2.2f, 2.2f)
-                                orbitPitch = (orbitPitch + dragAmount.y * 0.0030f).coerceIn(-0.38f, 0.55f)
+                    var topRightAccum = 0f
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        if (centroid.x > size.width * 0.55f && centroid.y < size.height * 0.28f && zoom == 1f) {
+                            topRightAccum += pan.y
+                            if (topRightAccum > 62f) {
+                                topRightAccum = 0f
+                                onRevealTelemetry()
                             }
-                        },
-                    )
+                        } else {
+                            topRightAccum = 0f
+                            orbitYaw = (orbitYaw + pan.x * 0.0042f).coerceIn(-2.5f, 2.5f)
+                            orbitPitch = (orbitPitch + pan.y * 0.0030f).coerceIn(-0.40f, 0.70f)
+                            if (zoom != 1f) {
+                                zoomScale = (zoomScale * zoom).coerceIn(0.55f, 2.20f)
+                            }
+                        }
+                    }
                 },
         ) {
             val w = size.width.toInt()
@@ -175,7 +179,12 @@ fun GhostShaderCanvas(
                     epochPulse = epochPulse,
                     includeHud = showCornerHud,
                     fps = liveFps,
-                    cameraState = Camera3DState(orbitYawRad = orbitYaw, orbitPitchRad = orbitPitch),
+                    cameraState = Camera3DState(
+                        orbitYawRad = orbitYaw,
+                        orbitPitchRad = orbitPitch,
+                        zoom = zoomScale,
+                        preset = cameraPreset,
+                    ),
                 )
             }
 

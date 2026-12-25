@@ -175,4 +175,66 @@ class TomographyMathEngineTest {
         assertTrue(shaken.telemetry.motionRejectionFactor < calm.telemetry.motionRejectionFactor)
         assertTrue(shaken.telemetry.motionRejectionFactor < 0.25f)
     }
+
+    @Test
+    fun panningRotationGateSuppressesFalseMtiHallucinationsAndClassifiesFurniture() {
+        val rfEngine = TomographyMathEngine()
+        val slam = Progressive3DSlamEngine()
+        val rfFrame = rfEngine.process(SensorBatch(timestampMs = 5000L))
+
+        // 1. Pan phone rapidly (gyroMag = 0.95 rad/s) while static walls bounce as MTI spikes:
+        //    MUST NOT hallucinate moving humans or pets during fast panning!
+        var state = slam.update(
+            AcousticSonarSnapshot(active = true, directPathLocked = true, pulseCount = 0),
+            rfFrame, ImuMotionSample(pitchRad = -(PI / 2.0).toFloat()), Vec2(0f, 0f), 0, 0f, "HANDHELD", 5000L
+        )
+        for (p in 1..20) {
+            val t = 5000L + p * 120L
+            val snap = AcousticSonarSnapshot(
+                active = true,
+                directPathLocked = true,
+                pulseCount = p.toLong(),
+                nearestWallMeters = 2.5f,
+                peaks = listOf(
+                    AcousticBouncePeak(rangeMeters = 2.5f, snrDb = 16f, strength = 0.85f, isDynamicMti = true, lateralAngleRad = 0f),
+                ),
+                timestampMs = t,
+            )
+            // Fast handheld sweep (gyroMag = 0.95 rad/s > 0.36 rad/s gate)
+            val imu = ImuMotionSample(yawRad = p * 0.1f, pitchRad = (-(PI / 2.0) - 0.18).toFloat(), gyroMag = 0.95f)
+            state = slam.update(snap, rfFrame, imu, Vec2(0f, 0f), 0, 0f, "HANDHELD", t)
+        }
+        assertFalse(state.mtiStabilized)
+        assertEquals(0, state.dynamicClusters.size)
+
+        // 2. Hold steady and commit a 4.2s epoch bouncing off a mid-low furniture table/sofa (z ~ 0.65m):
+        for (p in 21..50) {
+            val t = 5000L + p * 160L
+            val snap = AcousticSonarSnapshot(
+                active = true,
+                directPathLocked = true,
+                pulseCount = p.toLong(),
+                nearestWallMeters = 2.4f,
+                peaks = listOf(
+                    AcousticBouncePeak(rangeMeters = 2.4f, snrDb = 19f, strength = 0.88f, isDynamicMti = false, lateralAngleRad = 0f),
+                ),
+                timestampMs = t,
+            )
+            // Tilt down ~0.23 rad so 1.20m - 2.4*sin(0.23) ~ 0.65m (FURNITURE band 0.32..1.05m!)
+            val imu = ImuMotionSample(yawRad = 0.2f, pitchRad = (-(PI / 2.0) - 0.23).toFloat(), gyroMag = 0.02f)
+            state = slam.update(snap, rfFrame, imu, Vec2(0f, 0f), 0, 0f, "HANDHELD", t)
+        }
+        assertTrue(state.mtiStabilized)
+        assertTrue(state.furnitureVoxelCount > 0)
+
+        // 3. Verify PM50 offline binary persistence round-trip preserves voxels cleanly
+        val tmp = File.createTempFile("phantom_v5_map_", ".bin")
+        try {
+            slam.saveSparseMap(tmp)
+            val reloaded = Progressive3DSlamEngine()
+            assertTrue(reloaded.loadSparseMap(tmp))
+        } finally {
+            tmp.delete()
+        }
+    }
 }

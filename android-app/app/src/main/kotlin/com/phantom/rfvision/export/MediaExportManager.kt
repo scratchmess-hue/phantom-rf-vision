@@ -93,7 +93,7 @@ class MediaExportManager(private val context: Context) {
                 fps = 60,
             )
 
-            val name = "PHANTOM_${mode.label}_${stampFmt.format(Date())}.png"
+            val name = "PHANTOM_${mode.label.replace(" ", "_")}_${stampFmt.format(Date())}.png"
             val uri = savePngToMediaStore(bitmap, name) ?: return@withContext null
             val thumb = Bitmap.createScaledBitmap(bitmap, 136, 240, true)
             bitmap.recycle()
@@ -115,7 +115,7 @@ class MediaExportManager(private val context: Context) {
         onCompleted: (ExportResult?) -> Unit,
     ): Boolean {
         if (isRecording) return false
-        val name = "PHANTOM_${modeProvider().label}_${stampFmt.format(Date())}.mp4"
+        val name = "PHANTOM_${modeProvider().label.replace(" ", "_")}_${stampFmt.format(Date())}.mp4"
         val (uri, pfd, legacyFile) = createVideoDestination(name) ?: return false
 
         isRecording = true

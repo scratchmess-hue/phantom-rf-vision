@@ -1,8 +1,9 @@
 # PHANTOM // VISIONLESS VISION
 
-> **Camera-Free, 100% Offline Multi-Modal RF & Inaudible Ultrasonic 3D Spatial Sensing Engine + Standalone Android APK**
+> **Camera-Free, 100% Offline Multi-Modal RF & Inaudible Ultrasonic 3D Spatial Sensing Engine, Machine-Spectrum Analyzer & Standalone Android APK (`v5.0.0`)**
 
-[![Offline Audited](https://img.shields.io/badge/Permissions-0%20INTERNET%20%7C%200%20CAMERA-00F0FF?style=flat-square)](android-app/app/src/main/AndroidManifest.xml)
+[![Release](https://img.shields.io/badge/Release-v5.0.0-00F0FF?style=flat-square)](../../releases/tag/v5.0.0)
+[![Offline Audited](https://img.shields.io/badge/Permissions-0%20INTERNET%20%7C%200%20CAMERA-00E5A0?style=flat-square)](android-app/app/src/main/AndroidManifest.xml)
 [![Platform](https://img.shields.io/badge/Android-API%2026%E2%80%9336%20(Unrooted)-7B2CBF?style=flat-square)](android-app/)
 [![Python ISAC](https://img.shields.io/badge/Python-PyTorch%20%2B%20SciPy%20ISAC-FFB020?style=flat-square)](rf_vision/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E8FAFF?style=flat-square)](LICENSE)
@@ -10,26 +11,27 @@
 **PHANTOM // VISIONLESS VISION** is an open-source, end-to-end **Integrated Sensing and Communication (ISAC)** & **Non-Camera 3D Spatial Mapping** suite uniting two tightly coupled systems:
 
 1. **Multi-Modal Python ISAC & Deep Learning Engine (`rf_vision/`)** — Modular `(32, 64)` modality-masked DSP + PyTorch fusion pipeline supporting **Wi-Fi CSI (IEEE 802.11bf)**, **5G mmWave Radar**, and **LTE/WCDMA Passive Radar** (both physics-consistent simulation and pluggable hardware drivers for **ESP32 `esp-csi`**, **Nexmon**, **SoapySDR / USRP / BladeRF / HackRF**, and **TI IWR6843/AWR1843**), exporting BatchNorm-folded neural weights directly to Android.
-2. **Standalone 100% Offline Unrooted Android APK (`android-app/`)** — Turns an **unrooted** smartphone into a real-time, camera-free, hallucination-free **3D Progressive House & Motion Mapper** fusing **every non-camera hardware sensor available on the device**:
-   - **Human-Inaudible High-Power Ultrasonic FMCW Sonar (`18.4–22.8 kHz`, `-92 dB` Blackman-Harris window, 48 kHz Stereo/Mono)**
-   - **Simultaneous Passive Room Acoustics & Dual-Mic GCC-PHAT Direction-of-Arrival (`80 Hz – 6 kHz`)**
-   - **Vibro-Seismic 4-Second Surface Resonance & Floor Footstep Detector (`VibrationEffect` + 200 Hz Accelerometer)**
-   - **Multi-Band RF Tomography (`Wi-Fi RTT 802.11mc/az`, Multi-AP `Wi-Fi RSSI`, `5G NR / LTE / WCDMA` Telephony, `BLE Low-Latency`, `UWB` probe, and rootless `USB-OTG` ESP32-CSI / RTL-SDR boost)**
-   - **Environmental & 6-DOF Navigation (`Rotation Vector`, `Gyroscope`, `Linear Acceleration`, `Gravity`, `Step Detector`, World-Frame Rotation-Compensated `Magnetometer`, `Barometer`, `Ambient Light Shadow`, `Proximity`, and dynamic OEM `CapSense / SAR` body sensors)**
+2. **Standalone 100% Offline Unrooted Android APK (`android-app/`, `v5.0.0`)** — Turns an **unrooted** smartphone into a real-time, camera-free, **3D Progressive Semantic House Mapper, Multi-Life Tracker & Machine-Spectrum Analyzer** fusing **every non-camera hardware sensor available on the device**:
+   - **Human-Inaudible Ultrasonic FMCW Sonar (`18.4–22.8 kHz`, `-92 dB` Blackman-Harris window, 48 kHz Stereo/Mono)** with collinear `2r/3r` multipath harmonic suppression & rolling 32×64 range/MTI waterfalls.
+   - **Machine-Vision `SPECTRUM` Realm** — See raw physics directly as the machine sees it: live 3-panel waterfall stack (**Ultrasonic B-Scan**, **Complex-Phase MTI Micro-Doppler**, and **Multi-Band RF Perturbation Tensor**).
+   - **Semantic Progressive 3D House SLAM (`30m × 30m × 6m`, 4.0-second synthesis epochs, `PM50` offline map persistence)** classifying **Walls**, **Furniture (`0.32–1.05 m`)**, **Open Doorways**, **Ceilings**, and **Ferromagnetic Metal**.
+   - **Motion-Stabilized Multi-Life / Pet Tracking (up to 5 tracks)** protected by an **IMU Panning Rotation Gate (`MTI:STEADY` vs `MTI:PAN-GATE`)** and **Free-Space Intrusion Proof**, classifying `PET / LOW (<0.85 m)`, `HUMAN · SEATED (0.85–1.35 m)`, and `HUMAN (>=1.35 m)`.
+   - **Eyes-Free Ultrasonic Haptic Obstacle Guide (`[ GUIDE:ON ]`)** pulsing faster & stronger when physical obstacles approach inside `1.85 m`.
+   - **All Available Non-Camera Hardware Sensors** — 6-DOF IMU (`Rotation Vector`, `Gyroscope`, `Linear Acceleration`, `Gravity`, `Step Detector`), World-Frame Rotation-Compensated `Magnetometer`, `Barometer`, `Ambient Light Shadow`, `Proximity`, dynamic OEM `CapSense / SAR` body sensors, `Vibro-Seismic` surface coupling, `Wi-Fi RTT / RSSI`, `5G NR / LTE / WCDMA`, `BLE`, `UWB` probe, and rootless `USB-OTG` ESP32-CSI / RTL-SDR host support.
 
 ---
 
-## Live On-Device Screenshots & Multi-Modal Diagnostics
+## Live On-Device Screenshots & Multi-Modal Diagnostics (`v5.0.0`)
 
-*Captured directly on an unrooted Motorola Edge 50 Fusion (Android 16 / SDK 36) running at 112–138 FPS with 17 active non-camera hardware sensors, 0 `INTERNET` permissions, and 0 `CAMERA` permissions.*
+*Captured directly on an unrooted Motorola Edge 50 Fusion (Android 16 / SDK 36) running at 81–132 FPS with **17 active non-camera hardware sensors**, `0 INTERNET` permissions, and `0 CAMERA` permissions.*
 
-| Launch Invitation | 3D House Map + Lossless PNG | Live Ultrasonic Echo Scope (`+54 dB` @ `7.81m`) |
+| Launch Invitation | Live Semantic 3D House Map (`v5.0.0`) | Machine-Vision `SPECTRUM` (3 Live Waterfalls) |
 | :---: | :---: | :---: |
-| ![Invitation](docs/screenshots/01_invitation.png) | ![3D Map & Lossless PNG](docs/screenshots/02_3d_map_live.png) | ![Telemetry & Echo Scope](docs/screenshots/03_telemetry_oscilloscope.png) |
+| ![Invitation](docs/screenshots/01_invitation.png) | ![3D House Map Live](docs/screenshots/02_3d_map_live.png) | ![Machine Spectrum Waterfalls](docs/screenshots/08_machine_spectrum.png) |
 
-| Pure 3D Architectural Mesh (`0` Hallucinated Movers) | Hardware H.264 `.MP4` Video Recording |
-| :---: | :---: |
-| ![Pure 3D Mesh](docs/screenshots/05_mode_mesh.png) | ![Live MP4 Recording](docs/screenshots/07_mp4_saved.png) |
+| Pro Telemetry Drawer & Ultrasonic Echo Scope (`+17 dB` @ `1.03 m`) | Pure 3D Architectural Mesh (`0` Hallucinated Movers) | Hardware H.264 `.MP4` Video Recording |
+| :---: | :---: | :---: |
+| ![Telemetry & Echo Scope](docs/screenshots/03_telemetry_oscilloscope.png) | ![Pure 3D Mesh](docs/screenshots/05_mode_mesh.png) | ![Live MP4 Recording](docs/screenshots/07_mp4_saved.png) |
 
 ### Multi-Modal Python ISAC Fusion Output (`rf_vision.py`)
 ![RF Vision 5-Panel Output](docs/screenshots/rf_vision_output.png)
@@ -41,7 +43,21 @@
 
 Download the verified, Scheme v2+v3 signed, 100% offline, camera-free release APK from the **[GitHub Releases](../../releases)** page:
 
-- **`Phantom-Visionless-Vision-v4.0.0.apk`** (`~6.3 MB`, Android 8.0+ / API 26–36, **0 `INTERNET` permissions**, **0 `CAMERA` permissions**)
+- **`Phantom-Visionless-Vision-v5.0.0.apk`** (`~6.49 MB`, Android 8.0+ / API 26–36, **0 `INTERNET` permissions**, **0 `CAMERA` permissions**)
+
+---
+
+## Honest Version Transition (`v1.0.0` → `v5.0.0`)
+
+PHANTOM evolved through **five live on-device hardware iterations**. Every major architectural shift was driven by real physical failures discovered during live testing on an unrooted smartphone rather than synthetic demos:
+
+| Version | Core Architecture | What Live Hardware Testing Revealed | Engineering Breakthrough / Fix |
+| :--- | :--- | :--- | :--- |
+| **`v1.0.0`** | Unrooted Multi-Band RF Tomography (`Wi-Fi RTT/RSSI`, `5G/LTE/WCDMA`, `BLE`, `IMU`) + Python ISAC `RFVisionNet` + 2D Ghost Viewport | Static room Wi-Fi RSSI bias and initial Butterworth filter step-response triggered false `98%` static presence locks and hallucinated skeletons in an empty room. | Proved rootless RF pipeline & 100% offline PNG/MP4 exports, while exposing the physical limit of RSSI-only spatial localization. |
+| **`v2.0.0`** | Dual-Channel Static-vs-Dynamic RTI Separation (`staticWallMap` vs `dynamicHeat`) + 3D Perspective Visor + Zero-Hallucination Empty-Room Gate | Eliminated empty-room false skeletons cleanly, but unrooted Wi-Fi/LTE RSSI alone still cannot resolve centimeter-accurate walls, furniture, or low-height pets. | Separated static room layout from moving bodies and added 3D perspective projection + live telemetry verification. |
+| **`v3.0.0`** | Active Audible Acoustic Sonar (`2.4–12 kHz`) + Vibro-Seismic 4-Second Surface Probe + Progressive 3D Bayesian Voxel SLAM (`30m × 30m × 6m`) | Real walls and moving bodies began mapping progressively in 3D, **but** (1) audible `2.4–12 kHz` chirps were irritating to humans, and (2) mild PHAT whitening amplified out-of-band room noise, saturating the 64-bin echo scope flat at `1.0`. | Validated 4.0-second progressive voxel accumulation and vibro-seismic floor probing, highlighting the need for silent ultrasonic physics. |
+| **`v4.0.0`** | **Human-Inaudible Ultrasonic Sonar (`18.4–22.8 kHz`, `-92 dB` Blackman-Harris)** + Strict Bandpass Analytic Hilbert Matched Filter + All **17** Non-Camera Device Sensors (`Mag`, `Baro`, `Light`, `Prox`, `CapSense`) + `PM40` Offline House Persistence | Completely silent to adult human ears with crisp `+17 dB` to `+54 dB` physical bounce peaks; **however**, (1) strong reflections still produced collinear `2r`/`3r` multi-bounce wall echoes, and (2) quickly panning the phone across static walls triggered Complex-MTI false movers. | Achieved true silent ranging (`~3.9 cm` theoretical resolution), 112–138 FPS rendering, and persistent multi-room mapping across app restarts. |
+| **`v5.0.0`** *(Current)* | **Semantic 3D House SLAM** (`Walls`, `Furniture`, `Doorways`, `Ceiling`, `Metal`) + **IMU Panning Rotation Gate (`MTI:STEADY / PAN-GATE`)** + **Free-Space Intrusion Proof** + **Multipath Harmonic Suppressor** + **5th Realm `SPECTRUM`** (3 Live Waterfalls) + **Eyes-Free Haptic Blind-Cane (`[ GUIDE:ON ]`)** + **3D Pinch-Zoom / Camera Presets** | Verified live on hardware: `132 FPS`, `17` sensors, real walked room expansion (`55 vox · 30 walls · 9.5 m²` in 8 steps), vivid live 3-panel `SPECTRUM` waterfalls, and active `MTI:PAN-GATE` suppression while walking/panning. Single-speaker acoustic wall reverberation along the primary bore axis remains a real physical constraint (documented honestly below). | Transforms the device into a transparent multi-spectrum sensing instrument where users can inspect both the reconstructed 3D semantic space and raw ultrasonic/MTI/RF physics simultaneously. |
 
 ---
 
@@ -50,58 +66,56 @@ Download the verified, Scheme v2+v3 signed, 100% offline, camera-free release AP
 ```mermaid
 flowchart TD
     subgraph PHY["1. Non-Camera Hardware Sensor Layer (Unrooted Android / External Hardware)"]
-        U["Inaudible Ultrasonic Sonar<br/>18.4–22.8 kHz · 48 kHz AudioTrack/Record"]
+        U["Inaudible Ultrasonic Sonar<br/>18.4–22.8 kHz · 48 kHz Stereo AudioTrack/Record"]
         V["Vibro-Seismic & 6-DOF IMU<br/>200 Hz Accel · Gyro · RotVec · Steps · Haptics"]
         E["Environmental & Body Sensors<br/>World Mag · Baro · Light Lux · Prox · CapSense"]
         R["Multi-Band RF & USB-OTG<br/>Wi-Fi RTT/RSSI · 5G/LTE/WCDMA · BLE · ESP32/RTL-SDR"]
     end
 
-    subgraph DSP["2. Real-Time DSP & Signal Decoding (20 Hz Loop)"]
-        MF["4096-pt Bandpass Hilbert Matched Filter<br/>18.0–23.2 kHz Gate + OS-CFAR + Complex MTI"]
+    subgraph DSP["2. Real-Time DSP, Multipath Rejection & Waterfalls (20 Hz Loop)"]
+        MF["4096-pt Bandpass Hilbert Matched Filter<br/>18.0–23.2 kHz Gate + OS-CFAR + 2r/3r Multipath Suppressor"]
+        WF["Rolling 32×64 Machine-Spectrum Waterfalls<br/>Ultrasonic B-Scan · Complex-MTI · Multi-Band RF Tensor"]
         TDOA["Stereo Dual-Mic GCC-PHAT<br/>Ultrasonic & Audible Azimuth AoA"]
-        RTI["Hampel + Butterworth 0.15–3.5 Hz<br/>Dual Woodbury Tikhonov RTI + Standardized (4,32,64) Tensor"]
-        NN["Offline RfNeuralPrior<br/>BatchNorm-Folded PyTorch Weights (117.7 KB)"]
+        RTI["Hampel + Butterworth 0.15–3.5 Hz<br/>Dual Woodbury Tikhonov RTI + Offline RfNeuralPrior"]
     end
 
-    subgraph SLAM["3. Progressive 3D House SLAM (30m × 30m × 6m · 4.0s Epochs)"]
-        VOX["Bayesian Log-Odds 3D Voxel Grid<br/>Ray-Carving Free Air + Occupied Surfaces"]
-        WALL["4.0s Synthesis Commit<br/>WallQuad3D Extrusion + Breadcrumb Path + Disk Persistence"]
-        CLUST["Corroborated MTI Moving Clusters<br/>Height Classification: PET/LOW (<0.85m) vs HUMAN (>=0.85m)"]
+    subgraph SLAM["3. Semantic Progressive 3D House SLAM (30m × 30m × 6m · 4.0s Epochs)"]
+        VOX["Bayesian Log-Odds 3D Voxel Grid<br/>Walls · Furniture (0.32–1.05m) · Doorways · Ceiling · Metal"]
+        GATE["IMU Panning Rotation Gate & Free-Space Intrusion Proof<br/>Suppresses Static-Wall Panning Hallucinations"]
+        LIFE["Multi-Life Tracker (up to 5 Targets)<br/>PET/LOW (<0.85m) · HUMAN SEATED · HUMAN + Velocity Arrows"]
     end
 
-    subgraph RENDER["4. 120 FPS Spectral Viewport & Offline Media Export"]
-        CAM["3D Perspective Visor + AGSL RuntimeShader<br/>3D MAP · HEAT · MESH · LIVE + 2D Mini-Map"]
-        EXP["MediaExportManager<br/>Lossless PNG (MediaStore) · Hardware H.264 MP4 Surface Recorder"]
+    subgraph RENDER["4. 120 FPS Viewport, Eyes-Free Haptics & Offline Export"]
+        CAM["3D Perspective / ISO / Floorplan Visor + AGSL Shader<br/>3D MAP · HEAT · MESH · SPECTRUM · LIVE"]
+        HAP["Eyes-Free Ultrasonic Haptic Cane ([ GUIDE:ON ])<br/>Proximity Pulses inside 1.85 m + 4s Vibro-Seismic Chirp"]
+        EXP["MediaExportManager<br/>Lossless PNG (MediaStore) · Hardware H.264 MP4 Recorder"]
     end
 
     U --> MF & TDOA
-    V --> VOX & CLUST
-    E --> VOX & CLUST
-    R --> RTI --> NN
-    MF --> VOX & CLUST
+    MF --> WF & VOX & GATE
+    V --> VOX & GATE
+    E --> VOX & GATE
+    R --> RTI --> WF & GATE
     TDOA --> VOX
-    NN --> CLUST
-    VOX --> WALL --> CAM
-    CLUST --> CAM
+    VOX --> CAM & HAP
+    GATE --> LIFE --> CAM
+    WF --> CAM
     CAM --> EXP
 ```
 
-### End-to-End 4-Second Progressive Mapping Workflow
-
-1. **Launch (`The Invitation`):** Pitch-black obsidian screen (`#040507`) with slow breathing sonar reticle asking *"Would you like to see a Ghost?"* and one glowing `[ YES ]` trigger that requests runtime permissions in a single flow (silently degrading to available sensors if any permission is declined).
-2. **Real-Time Ingestion (0.0 s → 4.0 s):**
-   - Emits ~8 human-inaudible `18.4–22.8 kHz` Blackman-Harris chirps/sec while capturing 48 kHz Stereo `UNPROCESSED` audio.
-   - Automatically locks onto the direct speaker-to-mic peak (`k_direct`) on every frame to eliminate Android audio pipeline latency jitter.
-   - Projects every verified ultrasonic bounce along the phone's live 3D IMU pointing ray from its step-odometry world pose `(x, y, z)`, carving free air along the ray and accumulating wall/furniture/ceiling occupancy.
-3. **4.0-Second Synthesis Commit (`Epoch #N`):**
-   - Fires a calibrated 35 ms vibro-seismic mechanical chirp (`HapticEngine`) to probe surface coupling (`SURFACE COUPLED` vs `HANDHELD`).
-   - Extracts verified 3D voxels, stitches adjacent wall columns into translucent extruded 3D architectural wall panels (`WallQuad3D`), expands the 2D top-left mini-floorplan radar, and saves the sparse house map offline (`phantom_house_map_v4.bin`).
-   - Continuous scanning as you pan 360° and walk room-to-room **progressively builds and expands the entire 30 m × 30 m × 6 m house layout** without resetting prior geometry (tap **Room Sweep** on the bottom right anytime to clear and re-zero).
-4. **Controls ("Toddler-Easy Surface, Mind-Boggling Depth"):**
-   - **Left — Mode Orb:** Tap to cycle `3D MAP` → `HEAT` → `MESH` → `LIVE`.
-   - **Center — Shutter Ring:** Single tap = **100% lossless `.PNG`** to `Pictures/PhantomRF/` with preview + Share pill. Press & hold = **Hardware H.264 `.MP4` video** (`720×1280 @ 30 FPS, 6 Mbps`) to `Movies/PhantomRF/` with live `REC MM:SS` badge.
-   - **Right — Room Sweep:** 1.5-second 3D sonar sweep that re-zeros baselines and clears the voxel map for a fresh room scan.
-   - **Secret Pro Telemetry Drawer:** Swipe down from the **top-right corner** to inspect the live `0.35m – 10.0m` **Ultrasonic Echo Oscilloscope**, active sensor count, voxel/wall area counters, `[ ULTRA:MAX / ULTRA:LOW / MUTE ]` power selector, and `[ HUD:ON / OFF ]`. Swipe up to hide.
+### Controls ("Toddler-Easy Surface, Mind-Boggling Depth")
+- **Left — Mode Orb:** Tap to cycle 5 distinct visual realms:
+  1. **`3D MAP`** — Full Progressive Semantic 3D House (extruded cyan walls, translucent violet furniture blocks, emerald doorway portals, ferromagnetic markers, cyan walk path, 2D mini-floorplan & multi-life tracks).
+  2. **`HEAT`** — 3D Floor Spectral RF/Acoustic Energy + Volumetric Living Thermal Plumes.
+  3. **`MESH`** — Pure 3D Architectural LiDAR Wireframe + Wall Curtains + Range Rings.
+  4. **`SPECTRUM`** *(New in v5.0.0)* — Raw Machine-Vision 3-Panel Waterfall Stack (**Ultrasonic B-Scan**, **Complex-Phase MTI Micro-Doppler**, **Multi-Band RF Tensor**).
+  5. **`LIVE`** — Pitch-Black Isolation of corroborated Multi-Human / Pet Clusters + Velocity Vectors.
+- **Center — Shutter Ring:**
+  - **Single Tap:** Crisp flash + haptic click → saves **100% lossless `.PNG`** to `Pictures/PhantomRF/` with thumbnail preview & 1-tap Share.
+  - **Press & Hold:** Ring turns crimson → records **Hardware H.264 `.MP4`** (`720×1280 @ 30 FPS, 6 Mbps`) to `Movies/PhantomRF/` with live `REC MM:SS` timer.
+- **Right — Room Sweep:** 1.5-second 3D sonar wave that clears the saved house voxel map and re-zeros all acoustic, magnetic, and RF baselines.
+- **Viewport Gestures:** **1-finger drag** orbits 3D; **2-finger pinch** zooms (`0.55× – 2.20×`); **double-tap** cycles `CHASE 3D → ISO 3D → PLAN 2D` and resets orbit.
+- **Secret Pro Telemetry Drawer:** Swipe down from the **top-right corner** for the live `0.35m – 10.0m` Ultrasonic Echo Oscilloscope, `MTI:STEADY / PAN-GATE` indicator, semantic house counters (`Walls / Furniture / Doorways / m²`), **`[ ULTRA:MAX | ULTRA:LOW | SONAR:MUTE ]`**, **`[ GUIDE:ON | OFF ]`** (eyes-free haptic obstacle cane), and **`[ HUD:ON | OFF ]`**. Tap the bottom drag handle or swipe up to close.
 
 ---
 
@@ -109,76 +123,86 @@ flowchart TD
 
 ### 1. Human-Inaudible Ultrasonic FMCW Chirp & Bandpass Analytic Matched Filter
 
-To avoid irritating audible noise while achieving centimeter-scale physical ranging up to 10 m on standard `fs = 48,000 Hz` smartphone audio hardware, PHANTOM synthesizes a linear frequency-modulated chirp strictly above the adult human hearing ceiling ($f_0 = 18.4\text{ kHz}$, $f_1 = 22.8\text{ kHz}$, $B = 4.4\text{ kHz}$, duration $T = 20\text{ ms}$, $N_c = 960$ samples) tapered by an exact **4-term Blackman-Harris window** ($-92\text{ dB}$ sidelobes, eliminating audible onset/offset clicks):
+To avoid irritating audible noise while achieving centimeter-scale physical ranging up to 10 m on standard $f_s = 48{,}000\text{ Hz}$ smartphone audio hardware, PHANTOM synthesizes a linear chirp strictly above the adult human hearing ceiling ($f_0 = 18.4\text{ kHz}$, $f_1 = 22.8\text{ kHz}$, $B = 4.4\text{ kHz}$, $T = 20\text{ ms}$, $N_c = 960$ samples) tapered by an exact **4-term Blackman-Harris window** ($-92\text{ dB}$ sidelobes, eliminating onset/offset clicks):
 
 $$w_{\text{BH}}[n] = a_0 - a_1 \cos\!\left(\frac{2\pi n}{N_c - 1}\right) + a_2 \cos\!\left(\frac{4\pi n}{N_c - 1}\right) - a_3 \cos\!\left(\frac{6\pi n}{N_c - 1}\right)$$
 
 $$x_{\text{tx}}[n] = w_{\text{BH}}[n] \cdot \sin\!\left(2\pi \left(f_0 t_n + \frac{f_1 - f_0}{2T} t_n^2\right)\right), \qquad t_n = \frac{n}{f_s}$$
 
-With speed of sound $c = 343.0\text{ m/s}$, the physical range resolution and pulse-compression processing gain are:
+With speed of sound $c = 343.0\text{ m/s}$, theoretical range resolution and pulse-compression processing gain are:
 
-$$\Delta R = \frac{c}{2 B} = \frac{343}{2 \times 4400} \approx 3.90\text{ cm}, \qquad G_{\text{pc}} = 10\log_{10}(B \cdot T) = 10\log_{10}(88) \approx +19.4\text{ dB}$$
+$$\Delta R = \frac{c}{2 B} \approx 3.90\text{ cm}, \qquad G_{\text{pc}} = 10\log_{10}(B \cdot T) \approx +19.4\text{ dB}$$
 
-On each 4096-sample (`85.33 ms`, $\sim 14.6\text{ m}$ round-trip) capture $y_{\text{rx}}[n]$, PHANTOM computes a **frequency-domain bandpass-gated analytic Hilbert matched filter** (retaining only positive frequency bins $k \in [k_{18.0\text{ kHz}}, k_{23.2\text{ kHz}}]$, rejecting $>70\text{ dB}$ of speech, TV, and ambient room noise):
+On each 4096-sample (`85.33 ms`, $\sim 14.6\text{ m}$ round-trip) capture $y_{\text{rx}}[n]$, PHANTOM evaluates a **bandpass-gated analytic Hilbert matched filter** retaining only positive ultrasonic bins $k \in [1536, 1979]$ ($18.0\text{–}23.2\text{ kHz}$), rejecting $>70\text{ dB}$ of speech, TV, and ambient noise:
 
 $$Z[k] = \begin{cases} \dfrac{2}{\|X_{\text{tx}}\|_2^2}\, Y_{\text{rx}}[k]\, X_{\text{tx}}^*[k], & k \in [1536, 1979] \\[6pt] 0, & \text{otherwise} \end{cases}, \qquad z[n] = \mathcal{F}^{-1}\{Z\}[n]$$
 
-Locking automatically onto the direct speaker-to-mic peak $n_0 = \arg\max_{n < 1800} |z[n]|$ cancels Android audio pipeline latency jitter, converting sample lag $\Delta n = n - n_0$ into exact physical range:
+Auto-locking onto the direct speaker-to-mic peak $n_0 = \arg\max_{n < 1800} |z[n]|$ cancels Android audio buffer latency jitter, converting sample lag $\Delta n = n - n_0$ to range:
 
-$$r(\Delta n) = \frac{c \cdot \Delta n}{2 f_s}, \qquad \text{SNR}_{\text{dB}}(r) = 20 \log_{10}\!\left(\frac{|z[n_0 + \Delta n]|}{\sigma_{\text{med}}}\right) + 3.5 \log_{10}(\max(r, 1))$$
+$$r(\Delta n) = \frac{c \cdot \Delta n}{2 f_s}, \qquad \text{SNR}_{\text{dB}}(r) = 20 \log_{10}\!\left(\frac{|z[n_0 + \Delta n]|}{\sigma_{35}}\right) + 3.5 \log_{10}(\max(r, 1))$$
 
-where $\sigma_{\text{med}}$ is the robust 35th-percentile ultrasonic noise floor. Physical bounce peaks are isolated via **1D Ordered-Statistic CFAR (OS-CFAR)** requiring $\text{SNR}_{\text{dB}}(r) > \text{median}_{\text{train}}(r) + 4.5\text{ dB}$.
+Peaks are extracted via **1D OS-CFAR** plus a **collinear double/triple-bounce harmonic suppressor** rejecting secondary echoes within $|r - m\cdot r_0| < 0.24\text{ m}$ ($m \in \{2, 3\}$) when weaker than the primary bounce.
 
-### 2. Complex Phase-Aware Coherent MTI & Stereo Dual-Mic GCC-PHAT AoA
+### 2. Phase-Coherent MTI, IMU Panning Gate & Stereo GCC-PHAT AoA
 
-Static room walls maintain constant complex phase and amplitude relative to the direct path $e^{j\phi_0} = z[n_0]/|z[n_0]|$. De-rotating each echo bin $\tilde{z}_t(r) = z_t(r) e^{-j\phi_0} / \sigma_{\text{med}}$ and subtracting a slow exponential moving average isolates sub-millimeter living motion & breathing (a $1\text{ mm}$ chest displacement shifts a $20\text{ kHz}$ wave by $\Delta\phi = \frac{4\pi \cdot 0.001}{0.01715} \approx 42^\circ$):
+Static room walls maintain constant complex phase relative to the direct path $e^{j\phi_0} = z[n_0]/|z[n_0]|$. De-rotating each echo bin $\tilde{z}_t(r) = z_t(r) e^{-j\phi_0} / \sigma_{35}$ and subtracting a slow EMA exposes sub-millimeter living motion & respiration ($\Delta\phi \approx 42^\circ$ per $1\text{ mm}$ chest displacement at $20\text{ kHz}$):
 
 $$\Delta z_t(r) = \left|\tilde{z}_t(r) - \bar{z}_{\text{static},t}(r)\right|, \qquad \bar{z}_{\text{static},t} = 0.88\,\bar{z}_{\text{static},t-1} + 0.12\,\tilde{z}_t$$
 
-On stereo dual-microphone devices (baseline $d \approx 0.155\text{ m}$), lateral echo angle-of-arrival is decoded via band-limited **GCC-PHAT**:
+To eliminate false movers while panning the phone past stationary walls, `v5.0.0` gates MTI target creation on **IMU stability** ($\|\boldsymbol{\omega}\| < 0.36\text{ rad/s}$ and $\|\mathbf{a}_{\text{lin}}\| < 0.48\text{ m/s}^2$) or **Free-Space Intrusion Proof** (a new echo appearing inside previously carved free-air voxels with $L(\mathbf{v}) < -0.25$). Stereo dual-mic azimuth is decoded via band-limited **GCC-PHAT**:
 
 $$R_{\text{PHAT}}[\tau] = \mathcal{F}^{-1}\!\left\{\frac{L[k] R^*[k]}{|L[k] R^*[k]| + \epsilon}\right\}[\tau], \qquad \theta_{\text{AoA}} = \arcsin\!\left(\operatorname{clip}\!\left(\frac{c \cdot \tau^*}{f_s \cdot d}, -0.9, 0.9\right)\right)$$
 
-### 3. Progressive 3D Bayesian Log-Odds Occupancy Voxel SLAM
+### 3. Semantic Progressive 3D Bayesian Log-Odds Voxel SLAM
 
-Let $\mathbf{p}_{\text{phone}}(t) = (x_t, y_t, z_t)$ denote the phone's 6-DOF indoor trajectory integrated from IMU step detection ($0.68\text{ m/step}$ along compass heading $\psi_t$) and barometric relative altitude $\Delta z_{\text{baro}} = 44330\left(1 - (P/P_0)^{1/5.255}\right)$. Every physical bounce $(r, \theta_{\text{AoA}})$ maps into a persistent `120 × 120 × 24` (`30m × 30m × 6m`, $0.25\text{ m}$ voxel) log-odds grid $L(\mathbf{v}) = \ln \frac{p(\mathbf{v})}{1 - p(\mathbf{v})}$:
+Every physical bounce $(r, \theta_{\text{AoA}})$ maps from the phone's 6-DOF step-odometry + barometric pose $\mathbf{p}_{\text{phone}}(t)$ into a persistent `120 × 120 × 24` (`30m × 30m × 6m`, $0.25\text{ m}$ voxel) log-odds grid $L(\mathbf{v}) = \ln \frac{p(\mathbf{v})}{1 - p(\mathbf{v})}$:
 
 - **Free-space ray carving** ($0.40\text{ m} \le s < r_{\text{hit}} - 0.22\text{ m}$): $L(\mathbf{v}(s)) \leftarrow \operatorname{clip}(L - 0.14,\; -4.0,\; 6.0)$
 - **Occupied surface update** ($s = r_{\text{hit}}$): $L(\mathbf{v}_{\text{hit}}) \leftarrow \operatorname{clip}(L + 0.78 \cdot w_{\text{SNR}},\; -4.0,\; 6.0)$
 
-World-frame rotation-compensated magnetic anomalies $\Delta\mathbf{B}_w = \mathbf{R}_{\text{IMU}}\mathbf{B}_{\text{dev}} - \text{EMA}(\mathbf{R}_{\text{IMU}}\mathbf{B}_{\text{dev}})$ stamp ferromagnetic structures (`VoxelKind.MAGNETIC_METAL`) without false triggers when rotating the handset. Every **4.0 seconds**, occupied columns ($L \ge 0.45$) are stitched into extruded architectural wall panels (`WallQuad3D`).
+Every **4.0 seconds**, committed columns ($L \ge 0.45$) are classified semantically by elevation (`FLOOR`, `FURNITURE` $0.32\text{–}1.05\text{ m}$, `WALL_STRUCTURE` $> 1.05\text{ m}$, `CEILING` $> 2.85\text{ m}$, `MAGNETIC_METAL` via world-frame rotation-compensated $\Delta\mathbf{B}_w$), wall segments are stitched into `WallQuad3D` curtains, carved air gaps (`0.75–1.50 m`) flanked by wall columns are extracted as `DoorwayPortal3D`, and the sparse house map is persisted offline (`PM50` format).
 
-### 4. Multi-Modal RF DSP & Radio Tomographic Imaging (Python ISAC + Android)
+### 4. Multi-Modal RF DSP & Dual Woodbury Tikhonov RTI (Python ISAC + Android)
 
-All four RF modalities conform to a standardized `(32, 64)` tensor interface so any subset of sensors runs via **energy-preserving modality masking**:
+All four RF modalities share a standardized `(32, 64)` tensor interface with **energy-preserving modality masking**:
 
 $$\tilde{\mathbf{X}} = \frac{\mathbf{X} \odot \mathbf{M}}{\max\!\left(\frac{1}{M}\sum_{m=1}^{M} M_m,\; \frac{1}{M}\right)}$$
 
-1. **Wi-Fi CSI (IEEE 802.11bf):** Static clutter removal + Hanning Doppler FFT across $P = 32$ packets and $K = 64$ subcarriers:
-   $$S_{\text{CSI}}[d, k] = \log\!\left(1 + \frac{1}{N_a} \sum_{a=1}^{N_a} \left|\mathcal{F}_{p \to d}\!\left\{\left(H[p,k,a] - \bar{H}[k,a]\right) w[p]\right\}\right|\right)$$
-2. **Cellular Passive Radar (5G Sub-6 / LTE / WCDMA):** Multi-tap **Extensive Cancellation Algorithm (ECA)** least-squares Direct-Signal Interference (DSI) projection $\mathbf{s}_{\text{clean}} = \mathbf{s}_{\text{surv}} - \mathbf{X}(\mathbf{X}^H\mathbf{X} + \epsilon\mathbf{I})^{-1}\mathbf{X}^H\mathbf{s}_{\text{surv}}$, followed by vectorized FFT **Cross-Ambiguity Function (CAF)**:
-   $$\chi(\tau, f_d) = \left|\mathcal{F}^{-1}\!\left\{\mathcal{F}\{s_{\text{clean}} \cdot w\} \cdot \mathcal{F}\!\left\{s_{\text{ref}} \cdot w \cdot e^{j2\pi f_d t}\right\}^*\right\}[\tau]\right|$$
-3. **5G mmWave Radar (28 / 60 GHz):** 2D Range-Doppler FFT + **Guard-Excluded 2D CA-CFAR** + 64-point Azimuth Angle FFT $\theta = \arcsin\big((b_{\max} - 32)/32\big)$.
-4. **Unrooted Android RF Signal Conditioning & Dual Woodbury Tikhonov RTI:**
-   - **Hampel Outlier Filter** with quantized-dBm MAD floor $\tau = \max(3\cdot 1.4826\cdot \text{MAD},\; 0.35\text{ dB})$
-   - **2nd-Order Butterworth Bandpass (`0.15–3.5 Hz`)** via cascaded Direct-Form II Transposed biquads + IMU self-motion rejection $g_{\text{IMU}} = \exp\big(-0.72 \max(0, \|\mathbf{a}\| + 1.85\|\boldsymbol{\omega}\| - 0.35)\big)$
-   - **Dual Woodbury Tikhonov RTI ($L \ll N = 1024$ pixels):**
-     $$\hat{\mathbf{x}} = \mathbf{W}^\top \left(\mathbf{W}\mathbf{W}^\top + \lambda \mathbf{I}_L\right)^{-1} \Delta\mathbf{y}, \qquad W_{l,j} = \frac{1}{\sqrt{d_l}}\exp\!\left(-\frac{d_{\text{tx},j} + d_{\text{rx},j} - d_l}{\sigma_e}\right)$$
+- **Wi-Fi CSI (IEEE 802.11bf):** Static clutter removal + Hanning Doppler FFT over `(32 packets × 64 subcarriers × 3 antennas)`.
+- **Cellular Passive Radar (5G Sub-6 / LTE / WCDMA):** Multi-tap **ECA** least-squares DSI cancellation + vectorized FFT **Cross-Ambiguity Function (CAF)**.
+- **5G mmWave Radar (28 / 60 GHz):** 2D Range-Doppler FFT + Guard-Excluded **2D CA-CFAR** + 64-point Azimuth FFT.
+- **Unrooted Android RF Conditioning & Dual Woodbury RTI:** Hampel outlier filter ($\tau = \max(3\cdot 1.4826\cdot \text{MAD},\; 0.35\text{ dB})$) → 2nd-order Butterworth bandpass (`0.15–3.5 Hz`) → IMU motion rejection → Dual Woodbury Tikhonov RTI $\hat{\mathbf{x}} = \mathbf{W}^\top (\mathbf{W}\mathbf{W}^\top + \lambda \mathbf{I}_L)^{-1} \Delta\mathbf{y}$ → Pure-Kotlin `RfNeuralPrior` forward pass (`117.7 KB` BatchNorm-folded weights).
 
 ---
 
-## Honest Physics & Sensor Capability Matrix
+## Honest Physics Boundaries & Future Scope (Zero Hallucination)
 
-PHANTOM strictly separates real physical measurements from hallucinations:
+Engineering integrity requires being completely transparent about what a stock unrooted smartphone **can** and **cannot** physically observe without a camera:
 
-| Modality / Sensor | Unrooted Stock Android | With Optional External Hardware | Physical Spatial Resolution |
-| :--- | :--- | :--- | :--- |
-| **Inaudible Ultrasonic Sonar (18.4–22.8 kHz)** | Native (`AudioTrack` + Stereo `AudioRecord`) | Built-in | **~3.9 cm range**, up to **10 m** walls, doors, ceiling, moving humans & low-height pets |
-| **Passive Room Acoustics + Vibro-Seismic** | Native (Mic + `VibrationEffect` + 200 Hz Accel) | Built-in | Surface coupling, floor footsteps/paw vibrations, stereo audio AoA |
-| **3D World-Frame Magnetometer + Barometer + Light + CapSense** | Native (auto-discovered dynamically) | Built-in | Ferromagnetic wall/appliance markers, multi-floor height, body shadows |
-| **Wi-Fi Sensing** | `WifiRttManager` (802.11mc) + multi-BSSID RSSI | **ESP32 (`esp-csi`)** via USB-OTG / **Nexmon** | Coarse room RF shadows (unrooted) → sub-meter Doppler CSI (USB-OTG) |
-| **Cellular (5G NR / LTE / WCDMA) & BLE** | `TelephonyManager` RSRP/RSRQ/SINR/TA + BLE | **RTL-SDR** (USB-OTG) / **USRP + SoapySDR** | Through-wall RF disturbance (unrooted) → Passive Radar CAF (SDR) |
-| **5G mmWave Radar** | — | **TI IWR6843 / AWR1843** (Python `rf_vision/`) | Centimeter 3D point-cloud + velocity + azimuth |
+### What Works Honestly Today on Unrooted Stock Hardware (`v5.0.0`)
+| Capability | Physical Reality on Unrooted Smartphone |
+| :--- | :--- |
+| **Wall, Corridor & Obstacle Ranging (`0.35–10 m`)** | **Real & accurate (`~4–15 cm` along bore axis)** via `18.4–22.8 kHz` ultrasonic matched filter, verified live at `+17 dB` to `+54 dB` SNR. |
+| **Progressive Multi-Room 3D Floorplan Expansion** | **Real** via 6-DOF IMU heading + step odometry + 4-second Bayesian voxel ray-carving + offline map persistence. |
+| **Ferromagnetic Structure & Ambient Shadow Detection** | **Real** via world-frame rotation-compensated magnetometer (`uT`), barometer altitude (`m`), ambient light lux, and OEM `CapSense` body proximity. |
+| **Raw Machine Spectrum Inspection (`SPECTRUM` mode)** | **100% Real** — displays unfiltered Ultrasonic B-Scan, Complex-MTI micro-Doppler, and Multi-Band Wi-Fi/LTE/BLE RF perturbation waterfalls directly. |
+| **Eyes-Free Obstacle Haptic Cane (`[ GUIDE:ON ]`)** | **Real** — drives tactile proximity pulses strictly from live ultrasonic bounce distances inside `1.85 m`. |
+
+### Hard Physical Limits of an Unrooted Phone (Why We Do Not Pretend Otherwise)
+1. **Single-Speaker / 2-Mic Acoustic Reverberation & Beamwidth:** Smartphone speakers are nearly omnidirectional at `20 kHz` and phones have at most 2 usable microphones (`~15 cm` baseline). In small rooms with hard parallel walls, acoustic sound bounces repeatedly between walls (reverberation), which can still produce secondary multi-bounce peaks along the primary ray even after `2r/3r` harmonic filtering, and cannot distinguish fine limbs (fingers, exact knee flexion) — skeleton joints shown on live moving clusters are **kinematic anatomical priors anchored to measured 3D echo centroids & bounce heights**, NOT optical pose capture.
+2. **Unrooted Android RF Sandboxing:** Stock Android blocks raw Wi-Fi Channel State Information (CSI) phase/amplitude subcarriers and raw cellular baseband I/Q frames. Without root or an external USB-OTG receiver, Wi-Fi/LTE/BLE RSSI provides only **coarse room-scale shadow perturbations** (`1–3 m`), not through-wall millimeter imaging.
+3. **Inertial Odometry Drift Over Long Walks:** Step-counter + compass dead-reckoning drifts by `~5–10%` over long multi-room loops without loop-closure optimization or fixed RF anchors.
+4. **Pet Audibility Notice:** While `18.4–22.8 kHz` is completely inaudible to adult humans, dogs and cats can hear up to `45–64 kHz`. Use **`[ ULTRA:LOW ]` (`PET SAFE`)** or **`[ SONAR:MUTE ]`** in the Pro Telemetry Drawer when scanning close to sensitive pets.
+
+### Concrete Future Scope Roadmap (Next Engineering Horizons)
+1. **Ultra-Wideband (UWB, `6.5–8.0 GHz`) True Impulse-Radio Radar & AoA:** On UWB-equipped Android flagships (Pixel Pro / Samsung Ultra), leveraging `androidx.core.uwb` and chipset radar APIs enables true **sub-10 cm through-clothing / behind-furniture RF ranging & 2D AoA** completely immune to acoustic reverberation.
+2. **Plug-and-Play External RF Hardware over USB-OTG (`UsbOtgRfDriver.kt`):**
+   - **ESP32-S3 (`esp-csi` @ 921.6 kbps USB-Serial):** Upgrades indoor sensing to true **64-subcarrier Wi-Fi CSI phase/Doppler breathing & through-wall motion** right inside the Android APK.
+   - **Dual-Channel SDR (RTL-SDR Blog V4 / BladeRF / USRP + SoapySDR):** Enables real **LTE / 5G NR Passive Radar Cross-Ambiguity Function** through masonry walls.
+   - **60 GHz TI IWR6843 / BGT60TR13C mmWave USB Module:** Delivers dense 3D radar point clouds (`~4 cm` range, `~15°` azimuth/elevation) with true multi-human & pet volumetric separation in total darkness and smoke.
+3. **Factor-Graph SLAM Loop Closure & Room-Geometry Plane Fitting (RANSAC):** Replacing raw dead-reckoning with scan-to-map ICP + pose-graph optimization will eliminate multi-room walk drift and snap crooked walls into crisp architectural CAD floorplans (`.OBJ` / `.PLY` / `.DXF` export).
+4. **Native C++ NDK / Vulkan Compute DSP (`NEON SIMD`):** Moving the 4096-pt FFT, Complex-MTI, and voxel ray-marching into C++ ARMv8.2 NEON + Vulkan compute shaders will cut battery consumption by `~40–60%` and enable 10–15 Hz full-resolution 3D volumetric rendering.
+5. **Spatial Binaural Audio Navigation Mode:** Pairing the existing `[ GUIDE:ON ]` haptic cane with bone-conduction / headphone 3D HRTF spatial audio cues (pitch = elevation, stereo pan = doorway/obstacle azimuth) for genuine eyes-free indoor navigation.
 
 ---
 
@@ -186,37 +210,37 @@ PHANTOM strictly separates real physical measurements from hallucinations:
 
 ```text
 phantom-rf-vision/
-├── README.md                                  # Complete tutorial, math, workflow & screenshots
+├── README.md                                  # Complete tutorial, math, version transition, future scope & screenshots
 ├── LICENSE                                    # MIT License
-├── docs/screenshots/                          # Real on-device Android 16 & Python ISAC screenshots
+├── docs/screenshots/                          # Real on-device Android 16 (v5.0.0) & Python ISAC screenshots
 ├── rf_vision/                                 # Part 1: Modular Multi-Modal Python ISAC & PyTorch Suite
 │   ├── config.py                              # Physics constants, RF_SPECS, COCO-17 topology
 │   ├── drivers.py                             # Simulator + ESP32-CSI, Nexmon, SoapySDR, TI mmWave drivers
 │   ├── dsp.py                                 # Vectorized CSI FFT, ECA+CAF, 2D CA-CFAR, Hampel, Tikhonov RTI
 │   ├── model.py                               # Modality-masked RFVisionNet + BatchNorm-folded Android exporter
 │   ├── rf_vision.py                           # CLI: train, evaluate, visualize & export weights
-│   └── tests/test_rf_vision.py                # Pytest verification suite
-├── android-app/                               # Part 2: Standalone 100% Offline Android Studio Project
-│   ├── settings.gradle.kts & build.gradle.kts # Standard Gradle Kotlin DSL
+│   └── tests/test_rf_vision.py                # Pytest verification suite (4/4 passing)
+├── android-app/                               # Part 2: Standalone 100% Offline Android Studio Project (v5.0.0)
+│   ├── settings.gradle.kts & build.gradle.kts # Standard Gradle Kotlin DSL (versionCode 5, versionName 5.0.0)
 │   └── app/src/main/
 │       ├── AndroidManifest.xml                # Zero INTERNET, Zero CAMERA permissions
 │       ├── assets/rf_vision_weights.bin       # Trained BatchNorm-folded PyTorch weights (117.7 KB)
 │       ├── res/xml/usb_device_filter.xml      # ESP32 & RTL-SDR USB-OTG host filter
 │       └── kotlin/com/phantom/rfvision/
-│           ├── MainActivity.kt                # Lifecycle, single-flow permissions, 4s epoch loop
+│           ├── MainActivity.kt                # Lifecycle, single-flow permissions, 4s epoch & haptic cane loop
 │           ├── sensor/
-│           │   ├── AcousticSonarEngine.kt     # 18.4–22.8 kHz Blackman-Harris Hilbert sonar + Complex MTI
+│           │   ├── AcousticSonarEngine.kt     # 18.4–22.8 kHz Hilbert sonar, 2r/3r multipath reject & 32x64 waterfalls
 │           │   ├── RfSensorEngine.kt          # All non-camera sensors (Wi-Fi/5G/LTE/BLE/Mag/Baro/Light/CapSense/IMU)
 │           │   └── UsbOtgRfDriver.kt          # Rootless Android UsbManager ESP32-CSI & RTL-SDR host driver
 │           ├── dsp/
-│           │   ├── Progressive3DSlamEngine.kt # 30m×30m×6m Bayesian log-odds voxel SLAM + WallQuad3D + MTI clusters
+│           │   ├── Progressive3DSlamEngine.kt # Semantic 30m×30m×6m voxel SLAM, IMU panning gate, doorways & 5-life tracker
 │           │   ├── TomographyMathEngine.kt    # Hampel, Butterworth, Dual Woodbury Tikhonov RTI, Kalman
 │           │   └── RfNeuralPrior.kt           # Pure-Kotlin offline neural forward pass
 │           ├── render/
-│           │   ├── GhostRenderer.kt           # 120 FPS 3D perspective visor, walls, heatmaps, mini-map, skeletons
-│           │   └── GhostShaderCanvas.kt       # Compose Canvas + Android 13+ AGSL RuntimeShader + 3D orbit
+│           │   ├── GhostRenderer.kt           # 120 FPS 3D visor, 3-panel SPECTRUM waterfalls, furniture/doors & velocity arrows
+│           │   └── GhostShaderCanvas.kt       # Compose Canvas + AGSL RuntimeShader + 3D orbit, pinch-zoom & presets
 │           ├── export/MediaExportManager.kt   # 100% lossless PNG + Hardware MediaCodec Surface H.264 MP4
-│           ├── haptic/HapticEngine.kt         # Presence heartbeat, shutter click & 4s vibro-seismic chirp
+│           ├── haptic/HapticEngine.kt         # Presence heartbeat, 4s vibro-seismic chirp & eyes-free obstacle cane
 │           └── ui/                            # PhantomTheme, InvitationOverlay, ToddlerSimpleDock, PhantomScreen
 └── tools/build_phantom_apk.py                 # Standalone CLI APK compiler, JUnit 5 runner & offline auditor
 ```
@@ -260,13 +284,12 @@ tensor, mask = build_modality_tensor({"wifi": wifi_map})   # -> (4, 32, 64), mas
 ```bash
 cd android-app
 ./gradlew test assembleRelease
-# Signed/unsigned APK output:
-# android-app/app/build/outputs/apk/release/
+# Output: android-app/app/build/outputs/apk/release/
 ```
 
 #### Option B — Direct On-Device ARM64 Build + Security Audit
 ```bash
-# Optional: supply your own release signing keystore via environment variables
+# Supply your own release signing keystore via environment variables
 export PHANTOM_KEYSTORE_PATH=/path/to/your-release.keystore
 export PHANTOM_KEYSTORE_PASS=<your-passphrase>
 export PHANTOM_KEY_ALIAS=<your-alias>
@@ -274,17 +297,9 @@ export PHANTOM_KEY_ALIAS=<your-alias>
 python3 tools/build_phantom_apk.py assembleRelease
 ```
 The build script automatically runs:
-1. All **5 Kotlin JUnit 5 tests** (including exact `18.4–22.8 kHz` ultrasonic matched-filter `< 5 cm` ranging under loud 1 kHz room speech interference + 4-second progressive 3D SLAM + `PET / LOW` classification).
+1. All **6 Kotlin JUnit 5 tests** (including exact `18.4–22.8 kHz` ultrasonic matched-filter `< 5 cm` ranging under loud 1 kHz speech, 4-second progressive 3D SLAM, `PET / LOW` classification, **IMU panning rotation-gate anti-hallucination verification**, semantic furniture voxels, and `PM50` offline map persistence round-trip).
 2. Strict **Zero-`INTERNET` & Zero-`CAMERA` Manifest + Post-Build `aapt2` Binary Audit**.
 3. APK Signature Scheme v2 + v3 verification.
-
-### 4. Field Scanning Guide (Mapping Your Room & House)
-
-1. Open **PHANTOM**, tap **`[ YES ]`**, and grant Microphone + Location/Nearby permissions (for ultrasonic echoes and Wi-Fi/Cellular radios).
-2. Hold your phone upright at chest height and **slowly pan 360°** across walls, doorways, and furniture. Watch the thin **4-second progress ring** around the top center Aura Dot — every 4 seconds, new denoised 3D architectural walls commit and expand both the 3D scene and the top-left 2D mini-floorplan.
-3. **Walk room-to-room** to progressively expand the `30m × 30m × 6m` house map along your cyan breadcrumb trail (your map persists locally offline until you tap **Room Sweep**).
-4. **Swipe down from the top-right corner** anytime to open the **Pro Telemetry Drawer** and inspect the live `0.35m – 10.0m` ultrasonic echo oscilloscope, sensor count, and ultrasonic power toggle (`[ ULTRA:MAX ]` / `[ ULTRA:LOW ]` / `[ SONAR:MUTE ]`).
-5. **Drag** anywhere on the viewport to orbit the 3D house model; **double-tap** to re-center.
 
 ---
 

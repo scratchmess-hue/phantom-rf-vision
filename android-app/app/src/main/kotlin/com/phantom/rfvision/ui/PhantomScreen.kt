@@ -61,8 +61,8 @@ import com.phantom.rfvision.sensor.SonarPowerMode
 import kotlinx.coroutines.delay
 
 /**
- * Complete State-Driven PHANTOM v3.0 Real-Physics Progressive 3D Bounce Screen.
- * Zero simulator, zero fake ghosts — 100% live Acoustic Sonar + Vibro-Seismic + RF + Magnetometer + IMU.
+ * Complete State-Driven PHANTOM v5.0 Semantic 3D Spatial & Machine-Spectrum Screen.
+ * Zero simulator, zero fake ghosts — 100% live Ultrasonic + RF + Magnetometer + Vibro-Seismic + IMU.
  */
 @Composable
 fun PhantomScreen(
@@ -74,6 +74,7 @@ fun PhantomScreen(
     isRecording: Boolean,
     recordingSeconds: Int,
     sonarPowerMode: SonarPowerMode,
+    blindGuideEnabled: Boolean,
     lastExport: ExportResult?,
     shutterFlashTrigger: Int,
     sweepTrigger: Int,
@@ -85,6 +86,7 @@ fun PhantomScreen(
     onStopRecord: () -> Unit,
     onRoomSweep: () -> Unit,
     onCycleSonarPower: () -> Unit,
+    onToggleBlindGuide: () -> Unit,
     onShareExport: (ExportResult) -> Unit,
     onDismissExport: () -> Unit,
 ) {
@@ -304,8 +306,10 @@ fun PhantomScreen(
                     fps = liveFps,
                     showCornerHud = showCornerHud,
                     sonarPowerMode = sonarPowerMode,
+                    blindGuideEnabled = blindGuideEnabled,
                     onToggleHud = { showCornerHud = !showCornerHud },
                     onCycleSonarPower = onCycleSonarPower,
+                    onToggleBlindGuide = onToggleBlindGuide,
                     onHide = { telemetryDrawerOpen = false },
                 )
             }
@@ -337,8 +341,10 @@ private fun SecretTelemetryDrawer(
     fps: Int,
     showCornerHud: Boolean,
     sonarPowerMode: SonarPowerMode,
+    blindGuideEnabled: Boolean,
     onToggleHud: () -> Unit,
     onCycleSonarPower: () -> Unit,
+    onToggleBlindGuide: () -> Unit,
     onHide: () -> Unit,
 ) {
     val t = frame.telemetry
@@ -367,41 +373,66 @@ private fun SecretTelemetryDrawer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "3D SLAM // EPOCH #${slam.epochIndex}",
+                text = "3D SLAM // EPOCH #${slam.epochIndex} · ${mode.label}",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.0.sp,
+                letterSpacing = 1.6.sp,
                 color = PhantomColors.PhosphorCyan,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "[ ${sonarPowerMode.label} ]",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.5.sp,
-                    letterSpacing = 1.0.sp,
-                    color = when (sonarPowerMode) {
-                        SonarPowerMode.MAX -> PhantomColors.PhosphorCyan
-                        SonarPowerMode.PET_SAFE -> PhantomColors.SpectralMint
-                        SonarPowerMode.MUTE -> PhantomColors.MutedAsh
-                    },
-                    modifier = Modifier
-                        .semantics { contentDescription = "Cycle Ultrasonic Sonar Power Mode" }
-                        .clickable { onCycleSonarPower() }
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                )
-                Text(
-                    text = if (showCornerHud) "[ HUD:ON ]" else "[ HUD:OFF ]",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.5.sp,
-                    letterSpacing = 1.0.sp,
-                    color = if (showCornerHud) PhantomColors.GhostAmber else PhantomColors.MutedAsh,
-                    modifier = Modifier
-                        .semantics { contentDescription = "Toggle Corner HUD" }
-                        .clickable { onToggleHud() }
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                )
-            }
+            Text(
+                text = if (slam.mtiStabilized) "MTI:STEADY" else "MTI:PAN-GATE",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.0.sp,
+                letterSpacing = 1.0.sp,
+                color = if (slam.mtiStabilized) PhantomColors.SpectralMint else PhantomColors.GhostAmber,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "[ ${sonarPowerMode.label} ]",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.9.sp,
+                color = when (sonarPowerMode) {
+                    SonarPowerMode.MAX -> PhantomColors.PhosphorCyan
+                    SonarPowerMode.PET_SAFE -> PhantomColors.SpectralMint
+                    SonarPowerMode.MUTE -> PhantomColors.MutedAsh
+                },
+                modifier = Modifier
+                    .semantics { contentDescription = "Cycle Ultrasonic Sonar Power Mode" }
+                    .clickable { onCycleSonarPower() }
+                    .padding(horizontal = 3.dp, vertical = 4.dp),
+            )
+            Text(
+                text = if (blindGuideEnabled) "[ GUIDE:ON ]" else "[ GUIDE:OFF ]",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.9.sp,
+                color = if (blindGuideEnabled) PhantomColors.SpectralMint else PhantomColors.MutedAsh,
+                modifier = Modifier
+                    .semantics { contentDescription = "Toggle Eyes-Free Obstacle Haptic Cane" }
+                    .clickable { onToggleBlindGuide() }
+                    .padding(horizontal = 3.dp, vertical = 4.dp),
+            )
+            Text(
+                text = if (showCornerHud) "[ HUD:ON ]" else "[ HUD:OFF ]",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.9.sp,
+                color = if (showCornerHud) PhantomColors.GhostAmber else PhantomColors.MutedAsh,
+                modifier = Modifier
+                    .semantics { contentDescription = "Toggle Corner HUD" }
+                    .clickable { onToggleHud() }
+                    .padding(horizontal = 3.dp, vertical = 4.dp),
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -425,13 +456,13 @@ private fun SecretTelemetryDrawer(
         )
         TelemetryRow(
             left = "HOUSE",
-            leftVal = "${slam.mappedVoxelCount} vox | ${slam.wallQuads3d.size} walls | ${"%.1f".format(slam.mappedAreaSqM)} m²",
+            leftVal = "${slam.mappedVoxelCount} vox | ${slam.wallQuads3d.size}W ${slam.furnitureVoxelCount}F ${slam.doorways3d.size}D | ${"%.1f".format(slam.mappedAreaSqM)} m²",
             right = "BOUNCE",
             rightVal = if (slam.nearestBounceM > 0f) "${"%.2f".format(slam.nearestBounceM)}m" else "--",
         )
         TelemetryRow(
-            left = "MOVERS",
-            leftVal = "${slam.dynamicClusters.size} live | SEISMIC:${slam.seismicSurfaceMode} | STEPS:${slam.stepCount}",
+            left = "LIFE",
+            leftVal = "${slam.dynamicClusters.size}/5 live | SEISMIC:${slam.seismicSurfaceMode} | STEPS:${slam.stepCount}",
             right = "SENSORS",
             rightVal = "${slam.activeSensorsCount} ON",
         )
