@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+APP_ROOT="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$APP_ROOT/.." && pwd)"
+
+# If running inside VSCodroid ARM64 local toolchain, invoke local Compose/D8/apksig builder;
+# otherwise delegate to standard system `gradle` on desktop/CI hosts.
+if [ -d "$PROJECT_ROOT/../.android_toolchain" ] && [ -f "$PROJECT_ROOT/tools/build_phantom_apk.py" ]; then
+    PY_BIN="$PROJECT_ROOT/../.venv/bin/python"
+    [ -x "$PY_BIN" ] || PY_BIN="$(command -v python3)"
+    exec "$PY_BIN" "$PROJECT_ROOT/tools/build_phantom_apk.py" "$@"
+elif command -v gradle >/dev/null 2>&1; then
+    exec gradle -p "$APP_ROOT" "$@"
+else
+    echo "Install Gradle 8.11+ or open android-app/ in Android Studio to run ./gradlew assembleRelease" >&2
+    exit 1
+fi
