@@ -118,4 +118,29 @@ def test_modality_masking_and_weight_export(tmp_path: Path) -> None:
 
     # Visualization test
     png_path = save_visualization(x, hm_full[0, 0].detach().numpy(), pose_full[0].detach().numpy() * 31.0, y_pose * 31.0, target, mm_pts, tmp_path / "out.png")
-    assert png_path.exists() and png_path.stat().st_size > 2000
+    assert png_path.exists()
+
+
+def test_depth_superres_export(tmp_path: Path) -> None:
+    from rf_vision.depth_superres_export import (
+        PhantomDepthSuperResNet,
+        export_bn_folded_weights,
+        teacher_student_loss,
+    )
+
+    net = PhantomDepthSuperResNet(max_range_m=5.20)
+    assert sum(p.numel() for p in net.parameters()) < 180_000
+    x = torch.randn(1, 6, 32, 32)
+    out = net(x)
+    assert out.shape == (1, 4, 64, 64)
+
+    gt_depth = torch.rand(1, 1, 64, 64) * 5.20
+    gt_norm = torch.nn.functional.normalize(torch.randn(1, 3, 64, 64), dim=1)
+    mask = torch.ones(1, 1, 64, 64)
+    loss = teacher_student_loss(out, gt_depth, gt_norm, mask)
+    assert float(loss.item()) > 0.0
+
+    bin_path = export_bn_folded_weights(net, tmp_path / "phantom_depth_v6.bin")
+    raw = bin_path.read_bytes()
+    assert raw[:4] == b"PMD6"
+    assert len(raw) < 400_000

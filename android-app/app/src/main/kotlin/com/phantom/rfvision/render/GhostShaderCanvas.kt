@@ -76,6 +76,7 @@ private const val PHANTOM_AGSL_SHADER = """
 fun GhostShaderCanvas(
     frame: PhantomFrame,
     slam: SlamSceneState,
+    sarState: SarVisorState?,
     renderer: GhostRenderer,
     mode: VisionMode,
     sweepProgress: Float,
@@ -185,6 +186,7 @@ fun GhostShaderCanvas(
                         zoom = zoomScale,
                         preset = cameraPreset,
                     ),
+                    sarState = sarState,
                 )
             }
 

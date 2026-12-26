@@ -183,6 +183,9 @@ class RfSensorEngine(private val context: Context) : SensorEventListener {
         }
     }
 
+    /** Zero-GC 200 Hz IMU callback for Acoustic SAR freehand back-projection. */
+    @Volatile var onImu200Hz: ((Long, Float, Float, Float, Float, FloatArray) -> Unit)? = null
+
     fun start(scope: CoroutineScope) {
         stop()
         registerImuSensors()
@@ -629,6 +632,7 @@ class RfSensorEngine(private val context: Context) : SensorEventListener {
                 val ax = event.values[0]; val ay = event.values[1]; val az = event.values[2]
                 val m = sqrt(ax * ax + ay * ay + az * az)
                 linAccelMag = 0.72f * linAccelMag + 0.28f * m
+                onImu200Hz?.invoke(event.timestamp, ax, ay, az, gyroMag, rotMatrix)
 
                 // Step-impulse odometry detector (0.65m per real walking step along compass heading)
                 val now = System.currentTimeMillis()

@@ -28,14 +28,27 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Five unmistakable tactile visual realms cycled by the bottom-left Mode Orb. */
+/** Six unmistakable tactile visual realms cycled by the bottom-left Mode Orb. */
 enum class VisionMode(val label: String) {
-    GHOST("3D MAP"),     // Full Progressive Semantic 3D House + Extruded Walls + Furniture + Doorways + Multi-Life
-    HEAT("HEAT"),        // 3D Floor FLIR/Spectral Energy + Multi-Target Volumetric Living Plumes
-    MESH("MESH"),        // Pure 3D Architectural LiDAR Wireframe + Wall Curtains + Range Rings
-    SPECTRUM("SPECTRUM"),// Raw Machine-Vision Spectrum: Live Ultrasonic B-Scan + Complex-MTI + RF Waterfalls!
-    BONES("LIVE"),       // Pitch-Black Isolation: Corroborated Multi-Human / Pet Clusters + Velocity Vectors
+    GHOST("3D MAP"),        // Full Progressive Semantic 3D House + Extruded Walls + Furniture + Doorways + Multi-Life
+    HEAT("HEAT"),           // 3D Floor FLIR/Spectral Energy + Multi-Target Volumetric Living Plumes
+    MESH("MESH"),           // Pure 3D Architectural LiDAR Wireframe + Wall Curtains + Range Rings
+    SPECTRUM("SPECTRUM"),   // Raw Machine-Vision Spectrum: Live Ultrasonic B-Scan + Complex-MTI + RF Waterfalls
+    LIDAR_VIEW("LIDAR"),    // v6.0.0 Camera-Like 2x2 MIMO + CLEAN + Acoustic-SAR Depth & Surface-Normal Visor
+    BONES("LIVE"),          // Pitch-Black Isolation: Corroborated Multi-Human / Pet Clusters + Velocity Vectors
 }
+
+/** Live state snapshot for the v6.0.0 Acoustic-SAR Camera-Like Depth & Surface-Normal Visor. */
+data class SarVisorState(
+    val bitmap: Bitmap? = null,
+    val sampleRateHz: Int = 48000,
+    val usedUnprocessed: Boolean = false,
+    val apertureCm: Float = 14.4f,
+    val dspMs: Float = 0f,
+    val frameCount: Int = 0,
+    val isPanGated: Boolean = false,
+    val active: Boolean = false,
+)
 
 /** Three interactive 3D camera projections cycled cleanly by double-tapping the viewport. */
 enum class CameraPreset(val label: String) {
@@ -78,6 +91,7 @@ class GhostRenderer {
     private val rfSpecBitmap = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
     private val thermalLut = buildFlirSpectralLut()
     private val floorWarpMatrix = Matrix()
+    private val sarRect = RectF()
     private val srcQuad = floatArrayOf(0f, 0f, grid.toFloat(), 0f, grid.toFloat(), grid.toFloat(), 0f, grid.toFloat())
     private val dstQuad = FloatArray(8)
 
@@ -183,6 +197,7 @@ class GhostRenderer {
         includeHud: Boolean = false,
         fps: Int = 60,
         cameraState: Camera3DState = Camera3DState(),
+        sarState: SarVisorState? = null,
     ) {
         if (width <= 0 || height <= 0) return
         val wf = width.toFloat()
@@ -194,6 +209,13 @@ class GhostRenderer {
         // Dedicated Full-Screen Machine Spectrum View ("What the machine sees in the spectrum")
         if (mode == VisionMode.SPECTRUM) {
             drawMachineSpectrumScreen(canvas, wf, hf, frame, slam, timeSec, fps)
+            drawCrtAtmosphere(canvas, wf, hf, timeSec)
+            return
+        }
+
+        // Dedicated v6.0.0 Acoustic-SAR Camera-Like Depth & Surface-Normal Visor
+        if (mode == VisionMode.LIDAR_VIEW) {
+            drawAcousticSarLidarVisor(canvas, wf, hf, sarState, slam, timeSec, fps)
             drawCrtAtmosphere(canvas, wf, hf, timeSec)
             return
         }
@@ -1010,6 +1032,80 @@ class GhostRenderer {
         )
         canvas.drawRect(0f, 0f, wf, hf, fillPaint)
         fillPaint.shader = null
+    }
+
+    /**
+     * PHANTOM v6.0.0 — Camera-Like Acoustic-SAR Depth + Surface-Normal Shaded Visor (`LIDAR_VIEW`).
+     * Renders bilateral-filtered, Lambertian-lit, edge-AO + amber/crimson MTI depth surfel buffer
+     * with zero heap allocations inside the 60-120 FPS draw loop.
+     */
+    private fun drawAcousticSarLidarVisor(
+        canvas: Canvas,
+        wf: Float,
+        hf: Float,
+        sar: SarVisorState?,
+        slam: SlamSceneState,
+        timeSec: Float,
+        fps: Int,
+    ) {
+        val pad = wf * 0.045f
+        val topY = hf * 0.115f
+        val botY = hf * 0.785f
+        val viewW = wf - pad * 2f
+        val viewH = botY - topY
+
+        sarRect.set(pad, topY, pad + viewW, topY + viewH)
+        fillPaint.color = Color.rgb(6, 10, 16)
+        canvas.drawRect(sarRect, fillPaint)
+
+        val bmp = sar?.bitmap
+        if (bmp != null && !bmp.isRecycled) {
+            canvas.drawBitmap(bmp, null, sarRect, bitmapPaint)
+        }
+
+        // Subtle tactical camera frustum frame & corner brackets
+        strokePaint.color = Color.argb(135, 123, 232, 255)
+        strokePaint.strokeWidth = 1.6f
+        canvas.drawRect(sarRect, strokePaint)
+
+        val cx = pad + viewW * 0.5f
+        val cy = topY + viewH * 0.5f
+        val cross = wf * 0.028f
+        strokePaint.color = Color.argb(140, 0, 240, 255)
+        strokePaint.strokeWidth = 1.4f
+        canvas.drawLine(cx - cross, cy, cx + cross, cy, strokePaint)
+        canvas.drawLine(cx, cy - cross, cx, cy + cross, strokePaint)
+        canvas.drawCircle(cx, cy, cross * 1.45f, strokePaint)
+
+        // Header & live SAR telemetry strip
+        val hdrSize = (wf * 0.027f).coerceIn(22f, 32f)
+        val subSize = (wf * 0.022f).coerceIn(18f, 26f)
+        hudPaint.textSize = hdrSize
+        hudPaint.color = Color.argb(230, 123, 232, 255)
+        canvas.drawText("ACOUSTIC-SAR LIDAR // 2x2 MIMO · CLEAN", pad, topY - subSize * 1.45f, hudPaint)
+
+        hudDimPaint.textSize = subSize
+        val rateKhz = (sar?.sampleRateHz ?: 48000) / 1000
+        val srcTag = if (sar?.usedUnprocessed == true) "UNPROC" else "VOICE_REC"
+        val apCm = sar?.apertureCm ?: 14.4f
+        val dspMs = sar?.dspMs ?: 0f
+        val modeTag = if (sar?.isPanGated == true) "SAR:SWEEP" else "MTI:STEADY"
+        hudDimPaint.color = Color.argb(200, 165, 220, 238)
+        canvas.drawText(
+            "${rateKhz}kHz $srcTag · AP:${"%.0f".format(apCm)}cm · ${"%.1f".format(dspMs)}ms · ${fps}FPS",
+            pad, topY - subSize * 0.35f, hudDimPaint,
+        )
+
+        hudDimPaint.color = if (sar?.isPanGated == true) Color.argb(230, 0, 240, 255) else Color.argb(230, 255, 176, 32)
+        val wTag = hudDimPaint.measureText(modeTag)
+        canvas.drawText(modeTag, pad + viewW - wTag, topY - subSize * 0.35f, hudDimPaint)
+
+        // Bottom range guidance bar (0.35m .. 5.20m)
+        hudDimPaint.color = Color.argb(175, 130, 175, 195)
+        canvas.drawText(
+            "SWEEP 20-40cm FOR SAR APERTURE · PAUSE 1s FOR MTI LIFE LOCK · 0.35–5.2m",
+            pad, botY + subSize * 1.25f, hudDimPaint,
+        )
     }
 
     private fun drawCornerTelemetryHud(

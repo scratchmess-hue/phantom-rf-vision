@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.phantom.rfvision.dsp.AcousticSarBackprojector
+import com.phantom.rfvision.dsp.MimoUltrasonicEngine
 import com.phantom.rfvision.dsp.PhantomFrame
 import com.phantom.rfvision.dsp.Progressive3DSlamEngine
 import com.phantom.rfvision.dsp.RfNeuralPrior
@@ -25,7 +27,9 @@ import com.phantom.rfvision.dsp.Vec2
 import com.phantom.rfvision.export.ExportResult
 import com.phantom.rfvision.export.MediaExportManager
 import com.phantom.rfvision.haptic.HapticEngine
+import com.phantom.rfvision.render.DepthSurfelRenderer
 import com.phantom.rfvision.render.GhostRenderer
+import com.phantom.rfvision.render.SarVisorState
 import com.phantom.rfvision.render.VisionMode
 import com.phantom.rfvision.sensor.AcousticSonarEngine
 import com.phantom.rfvision.sensor.RfSensorEngine
@@ -40,12 +44,15 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * PHANTOM // VISIONLESS VISION v5.0 — Semantic 3D Spatial SLAM, Multi-Life Tracker & Machine Spectrum.
+ * PHANTOM // VISIONLESS VISION v6.0 — Acoustic-SAR Camera-Like Depth Visor, 2x2 MIMO + CLEAN & Semantic 3D SLAM.
  */
 class MainActivity : ComponentActivity() {
 
     private lateinit var sensorEngine: RfSensorEngine
     private lateinit var sonarEngine: AcousticSonarEngine
+    private lateinit var mimoEngine: MimoUltrasonicEngine
+    private lateinit var sarBackprojector: AcousticSarBackprojector
+    private lateinit var depthRenderer: DepthSurfelRenderer
     private lateinit var neuralPrior: RfNeuralPrior
     private lateinit var mathEngine: TomographyMathEngine
     private lateinit var slamEngine: Progressive3DSlamEngine
@@ -66,8 +73,10 @@ class MainActivity : ComponentActivity() {
     private var epochCommitTrigger by mutableIntStateOf(0)
     private var currentFrame by mutableStateOf<PhantomFrame?>(null)
     private var currentSlam by mutableStateOf(SlamSceneState())
+    private var currentSarState by mutableStateOf(SarVisorState())
 
     private var dspLoopJob: Job? = null
+    private var mimoLoopJob: Job? = null
     private var recTimerJob: Job? = null
 
     private val permissionLauncher = registerForActivityResult(
@@ -83,6 +92,12 @@ class MainActivity : ComponentActivity() {
         mapPersistFile = File(filesDir, "phantom_house_map_v4.bin")
         sensorEngine = RfSensorEngine(applicationContext)
         sonarEngine = AcousticSonarEngine(applicationContext)
+        mimoEngine = MimoUltrasonicEngine(applicationContext)
+        sarBackprojector = AcousticSarBackprojector()
+        depthRenderer = DepthSurfelRenderer()
+        sensorEngine.onImu200Hz = { ts, ax, ay, az, gyro, rot ->
+            sarBackprojector.updateImu(ts, ax, ay, az, gyro, rot)
+        }
         neuralPrior = RfNeuralPrior().apply {
             loadFromAssets(applicationContext, "rf_vision_weights.bin")
         }
@@ -104,6 +119,7 @@ class MainActivity : ComponentActivity() {
                     hasAcceptedInvitation = hasAcceptedInvitation,
                     frame = frame,
                     slam = currentSlam,
+                    sarState = currentSarState,
                     renderer = ghostRenderer,
                     mode = visionMode,
                     isRecording = isRecording,
@@ -118,7 +134,9 @@ class MainActivity : ComponentActivity() {
                     onCycleMode = {
                         hapticEngine.pulseModeTick()
                         val modes = VisionMode.entries
-                        visionMode = modes[(visionMode.ordinal + 1) % modes.size]
+                        val next = modes[(visionMode.ordinal + 1) % modes.size]
+                        visionMode = next
+                        syncAcousticBackendForMode(next)
                     },
                     onSnapPng = { captureLosslessSnapshot() },
                     onStartRecord = { beginVideoRecording() },
@@ -128,6 +146,11 @@ class MainActivity : ComponentActivity() {
                         val modes = SonarPowerMode.entries
                         sonarPowerMode = modes[(sonarPowerMode.ordinal + 1) % modes.size]
                         sonarEngine.powerMode = sonarPowerMode
+                        mimoEngine.txGain = when (sonarPowerMode) {
+                            SonarPowerMode.MAX -> 0.85f
+                            SonarPowerMode.PET_SAFE -> 0.28f
+                            SonarPowerMode.MUTE -> 0.0f
+                        }
                         hapticEngine.pulseModeTick()
                     },
                     onToggleBlindGuide = {
@@ -206,7 +229,7 @@ class MainActivity : ComponentActivity() {
         if (dspLoopJob?.isActive == true) return
         sensorEngine.start(lifecycleScope)
         sonarEngine.powerMode = sonarPowerMode
-        sonarEngine.start(lifecycleScope)
+        syncAcousticBackendForMode(visionMode)
 
         dspLoopJob = lifecycleScope.launch(Dispatchers.Default) {
             while (isActive) {
@@ -246,9 +269,57 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun syncAcousticBackendForMode(mode: VisionMode) {
+        if (!hasAcceptedInvitation) return
+        if (mode == VisionMode.LIDAR_VIEW) {
+            sonarEngine.stop()
+            if (mimoLoopJob?.isActive != true) {
+                mimoLoopJob = lifecycleScope.launch(Dispatchers.Default) {
+                    val started = mimoEngine.start()
+                    while (isActive && visionMode == VisionMode.LIDAR_VIEW) {
+                        if (started && mimoEngine.processFrame()) {
+                            val panGated = !currentSlam.mtiStabilized
+                            sarBackprojector.pushAndReconstruct(mimoEngine, isPanGated = panGated)
+                            val bmp = depthRenderer.render(
+                                depth = sarBackprojector.depthMap,
+                                confidence = sarBackprojector.confidenceMap,
+                                mti = sarBackprojector.mtiMap,
+                                srcW = sarBackprojector.width,
+                                srcH = sarBackprojector.height,
+                                minRangeM = sarBackprojector.minRangeM,
+                                maxRangeM = sarBackprojector.maxRangeM,
+                            )
+                            currentSarState = SarVisorState(
+                                bitmap = bmp,
+                                sampleRateHz = mimoEngine.sampleRateHz,
+                                usedUnprocessed = mimoEngine.usedUnprocessedSource,
+                                apertureCm = sarBackprojector.syntheticApertureCm,
+                                dspMs = sarBackprojector.lastDspMs,
+                                frameCount = sarBackprojector.frameCount,
+                                isPanGated = panGated,
+                                active = true,
+                            )
+                        } else {
+                            delay(50L)
+                        }
+                    }
+                    mimoEngine.stop()
+                }
+            }
+        } else {
+            mimoLoopJob?.cancel()
+            mimoLoopJob = null
+            mimoEngine.stop()
+            sonarEngine.start(lifecycleScope)
+        }
+    }
+
     private fun stopLivePipeline() {
         dspLoopJob?.cancel()
         dspLoopJob = null
+        mimoLoopJob?.cancel()
+        mimoLoopJob = null
+        mimoEngine.stop()
         sonarEngine.stop()
         sensorEngine.stop()
     }
@@ -257,6 +328,8 @@ class MainActivity : ComponentActivity() {
         hapticEngine.pulseSonarSweep()
         sensorEngine.rezeroMagneticBaseline()
         sonarEngine.resetStaticAcousticBaseline()
+        mimoEngine.resetCalibration()
+        sarBackprojector.reset()
         mathEngine.triggerRoomSweep()
         slamEngine.clearMapAndRezero()
         try { mapPersistFile.delete() } catch (_: Throwable) {}
@@ -266,6 +339,7 @@ class MainActivity : ComponentActivity() {
     private fun captureLosslessSnapshot() {
         val snapFrame = currentFrame ?: return
         val snapSlam = currentSlam
+        val snapSar = currentSarState
         hapticEngine.pulseShutterSnap()
         shutterFlashTrigger++
         lifecycleScope.launch {
@@ -274,6 +348,7 @@ class MainActivity : ComponentActivity() {
                 slam = snapSlam,
                 mode = visionMode,
                 includeHud = false,
+                sarState = snapSar,
             )
             if (saved != null) lastExport = saved
         }
@@ -287,6 +362,7 @@ class MainActivity : ComponentActivity() {
             slamProvider = { currentSlam },
             modeProvider = { visionMode },
             hudProvider = { false },
+            sarProvider = { currentSarState },
             onCompleted = { result ->
                 isRecording = false
                 recTimerJob?.cancel()

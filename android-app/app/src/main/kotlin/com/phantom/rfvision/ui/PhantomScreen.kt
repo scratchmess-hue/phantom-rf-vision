@@ -56,6 +56,7 @@ import com.phantom.rfvision.dsp.SlamSceneState
 import com.phantom.rfvision.export.ExportResult
 import com.phantom.rfvision.render.GhostRenderer
 import com.phantom.rfvision.render.GhostShaderCanvas
+import com.phantom.rfvision.render.SarVisorState
 import com.phantom.rfvision.render.VisionMode
 import com.phantom.rfvision.sensor.SonarPowerMode
 import kotlinx.coroutines.delay
@@ -69,6 +70,7 @@ fun PhantomScreen(
     hasAcceptedInvitation: Boolean,
     frame: PhantomFrame,
     slam: SlamSceneState,
+    sarState: SarVisorState?,
     renderer: GhostRenderer,
     mode: VisionMode,
     isRecording: Boolean,
@@ -145,6 +147,7 @@ fun PhantomScreen(
         GhostShaderCanvas(
             frame = frame,
             slam = slam,
+            sarState = sarState,
             renderer = renderer,
             mode = mode,
             sweepProgress = sweepProgress.value,

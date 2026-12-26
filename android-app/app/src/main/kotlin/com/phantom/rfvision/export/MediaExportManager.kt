@@ -18,6 +18,7 @@ import android.view.Surface
 import com.phantom.rfvision.dsp.PhantomFrame
 import com.phantom.rfvision.dsp.SlamSceneState
 import com.phantom.rfvision.render.GhostRenderer
+import com.phantom.rfvision.render.SarVisorState
 import com.phantom.rfvision.render.VisionMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,7 @@ class MediaExportManager(private val context: Context) {
         slam: SlamSceneState,
         mode: VisionMode,
         includeHud: Boolean,
+        sarState: SarVisorState? = null,
         width: Int = 1080,
         height: Int = 1920,
     ): ExportResult? = withContext(Dispatchers.IO) {
@@ -91,6 +93,7 @@ class MediaExportManager(private val context: Context) {
                 epochPulse = 0f,
                 includeHud = includeHud,
                 fps = 60,
+                sarState = sarState,
             )
 
             val name = "PHANTOM_${mode.label.replace(" ", "_")}_${stampFmt.format(Date())}.png"
@@ -112,6 +115,7 @@ class MediaExportManager(private val context: Context) {
         slamProvider: () -> SlamSceneState,
         modeProvider: () -> VisionMode,
         hudProvider: () -> Boolean,
+        sarProvider: () -> SarVisorState? = { null },
         onCompleted: (ExportResult?) -> Unit,
     ): Boolean {
         if (isRecording) return false
@@ -182,6 +186,7 @@ class MediaExportManager(private val context: Context) {
                             epochPulse = 0f,
                             includeHud = hudProvider(),
                             fps = fps,
+                            sarState = sarProvider(),
                         )
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)

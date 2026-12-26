@@ -1,8 +1,8 @@
 # PHANTOM // VISIONLESS VISION
 
-> **Camera-Free, 100% Offline Multi-Modal RF & Inaudible Ultrasonic 3D Spatial Sensing Engine, Machine-Spectrum Analyzer & Standalone Android APK (`v5.0.0`)**
+> **Camera-Free, 100% Offline Multi-Modal RF & 2×2 MIMO Ultrasonic Acoustic-SAR 3D Spatial Sensing Engine + Standalone Android APK (`v6.0.0`)**
 
-[![Release](https://img.shields.io/badge/Release-v5.0.0-00F0FF?style=flat-square)](../../releases/tag/v5.0.0)
+[![Release](https://img.shields.io/badge/Release-v6.0.0-00F0FF?style=flat-square)](../../releases/tag/v6.0.0)
 [![Offline Audited](https://img.shields.io/badge/Permissions-0%20INTERNET%20%7C%200%20CAMERA-00E5A0?style=flat-square)](android-app/app/src/main/AndroidManifest.xml)
 [![Platform](https://img.shields.io/badge/Android-API%2026%E2%80%9336%20(Unrooted)-7B2CBF?style=flat-square)](android-app/)
 [![Python ISAC](https://img.shields.io/badge/Python-PyTorch%20%2B%20SciPy%20ISAC-FFB020?style=flat-square)](rf_vision/)
@@ -21,17 +21,17 @@
 
 ---
 
-## Live On-Device Screenshots & Multi-Modal Diagnostics (`v5.0.0`)
+## Live On-Device Screenshots & Multi-Modal Diagnostics (`v6.0.0`)
 
-*Captured directly on an unrooted Motorola Edge 50 Fusion (Android 16 / SDK 36) running at 81–132 FPS with **17 active non-camera hardware sensors**, `0 INTERNET` permissions, and `0 CAMERA` permissions.*
+*Captured directly on an unrooted Motorola Edge 50 Fusion (Android 16 / SDK 36) running at 59–132 FPS with **17 active non-camera hardware sensors**, opportunistic **`96 kHz UNPROCESSED`** 2×2 Stereo MIMO audio HAL, `0 INTERNET` permissions, and `0 CAMERA` permissions.*
 
-| Launch Invitation | Live Semantic 3D House Map (`v5.0.0`) | Machine-Vision `SPECTRUM` (3 Live Waterfalls) |
+| Acoustic-SAR `LIDAR` Depth Visor (`v6.0.0`, `96 kHz UNPROC`) | Live Semantic 3D House Map | Machine-Vision `SPECTRUM` (3 Live Waterfalls) |
 | :---: | :---: | :---: |
-| ![Invitation](docs/screenshots/01_invitation.png) | ![3D House Map Live](docs/screenshots/02_3d_map_live.png) | ![Machine Spectrum Waterfalls](docs/screenshots/08_machine_spectrum.png) |
+| ![Acoustic-SAR LIDAR Visor](docs/screenshots/09_lidar_sar_visor.png) | ![3D House Map Live](docs/screenshots/02_3d_map_live.png) | ![Machine Spectrum Waterfalls](docs/screenshots/08_machine_spectrum.png) |
 
-| Pro Telemetry Drawer & Ultrasonic Echo Scope (`+17 dB` @ `1.03 m`) | Pure 3D Architectural Mesh (`0` Hallucinated Movers) | Hardware H.264 `.MP4` Video Recording |
+| Launch Invitation | Pro Telemetry Drawer & Ultrasonic Echo Scope (`+17 dB` @ `1.03 m`) | Hardware H.264 `.MP4` Video Recording |
 | :---: | :---: | :---: |
-| ![Telemetry & Echo Scope](docs/screenshots/03_telemetry_oscilloscope.png) | ![Pure 3D Mesh](docs/screenshots/05_mode_mesh.png) | ![Live MP4 Recording](docs/screenshots/07_mp4_saved.png) |
+| ![Invitation](docs/screenshots/01_invitation.png) | ![Telemetry & Echo Scope](docs/screenshots/03_telemetry_oscilloscope.png) | ![Live MP4 Recording](docs/screenshots/07_mp4_saved.png) |
 
 ### Multi-Modal Python ISAC Fusion Output (`rf_vision.py`)
 ![RF Vision 5-Panel Output](docs/screenshots/rf_vision_output.png)
@@ -43,11 +43,11 @@
 
 Download the verified, Scheme v2+v3 signed, 100% offline, camera-free release APK from the **[GitHub Releases](../../releases)** page:
 
-- **`Phantom-Visionless-Vision-v5.0.0.apk`** (`~6.49 MB`, Android 8.0+ / API 26–36, **0 `INTERNET` permissions**, **0 `CAMERA` permissions**)
+- **`Phantom-Visionless-Vision-v6.0.0.apk`** (`~6.61 MB`, Android 8.0+ / API 26–36, **0 `INTERNET` permissions**, **0 `CAMERA` permissions**)
 
 ---
 
-## Honest Version Transition (`v1.0.0` → `v5.0.0`)
+## Honest Version Transition (`v1.0.0` → `v6.0.0`)
 
 PHANTOM evolved through **five live on-device hardware iterations**. Every major architectural shift was driven by real physical failures discovered during live testing on an unrooted smartphone rather than synthetic demos:
 
@@ -57,7 +57,8 @@ PHANTOM evolved through **five live on-device hardware iterations**. Every major
 | **`v2.0.0`** | Dual-Channel Static-vs-Dynamic RTI Separation (`staticWallMap` vs `dynamicHeat`) + 3D Perspective Visor + Zero-Hallucination Empty-Room Gate | Eliminated empty-room false skeletons cleanly, but unrooted Wi-Fi/LTE RSSI alone still cannot resolve centimeter-accurate walls, furniture, or low-height pets. | Separated static room layout from moving bodies and added 3D perspective projection + live telemetry verification. |
 | **`v3.0.0`** | Active Audible Acoustic Sonar (`2.4–12 kHz`) + Vibro-Seismic 4-Second Surface Probe + Progressive 3D Bayesian Voxel SLAM (`30m × 30m × 6m`) | Real walls and moving bodies began mapping progressively in 3D, **but** (1) audible `2.4–12 kHz` chirps were irritating to humans, and (2) mild PHAT whitening amplified out-of-band room noise, saturating the 64-bin echo scope flat at `1.0`. | Validated 4.0-second progressive voxel accumulation and vibro-seismic floor probing, highlighting the need for silent ultrasonic physics. |
 | **`v4.0.0`** | **Human-Inaudible Ultrasonic Sonar (`18.4–22.8 kHz`, `-92 dB` Blackman-Harris)** + Strict Bandpass Analytic Hilbert Matched Filter + All **17** Non-Camera Device Sensors (`Mag`, `Baro`, `Light`, `Prox`, `CapSense`) + `PM40` Offline House Persistence | Completely silent to adult human ears with crisp `+17 dB` to `+54 dB` physical bounce peaks; **however**, (1) strong reflections still produced collinear `2r`/`3r` multi-bounce wall echoes, and (2) quickly panning the phone across static walls triggered Complex-MTI false movers. | Achieved true silent ranging (`~3.9 cm` theoretical resolution), 112–138 FPS rendering, and persistent multi-room mapping across app restarts. |
-| **`v5.0.0`** *(Current)* | **Semantic 3D House SLAM** (`Walls`, `Furniture`, `Doorways`, `Ceiling`, `Metal`) + **IMU Panning Rotation Gate (`MTI:STEADY / PAN-GATE`)** + **Free-Space Intrusion Proof** + **Multipath Harmonic Suppressor** + **5th Realm `SPECTRUM`** (3 Live Waterfalls) + **Eyes-Free Haptic Blind-Cane (`[ GUIDE:ON ]`)** + **3D Pinch-Zoom / Camera Presets** | Verified live on hardware: `132 FPS`, `17` sensors, real walked room expansion (`55 vox · 30 walls · 9.5 m²` in 8 steps), vivid live 3-panel `SPECTRUM` waterfalls, and active `MTI:PAN-GATE` suppression while walking/panning. Single-speaker acoustic wall reverberation along the primary bore axis remains a real physical constraint (documented honestly below). | Transforms the device into a transparent multi-spectrum sensing instrument where users can inspect both the reconstructed 3D semantic space and raw ultrasonic/MTI/RF physics simultaneously. |
+| **`v5.0.0`** | **Semantic 3D House SLAM** (`Walls`, `Furniture`, `Doorways`, `Ceiling`, `Metal`) + **IMU Panning Rotation Gate (`MTI:STEADY / PAN-GATE`)** + **Free-Space Intrusion Proof** + **Multipath Harmonic Suppressor** + **5th Realm `SPECTRUM`** (3 Live Waterfalls) + **Eyes-Free Haptic Blind-Cane (`[ GUIDE:ON ]`)** + **3D Pinch-Zoom / Camera Presets** | Verified live on hardware: `132 FPS`, `17` sensors, real walked room expansion (`55 vox · 30 walls · 9.5 m²` in 8 steps), vivid live 3-panel `SPECTRUM` waterfalls, and active `MTI:PAN-GATE` suppression while walking/panning. | Transformed the device into a transparent multi-spectrum sensing instrument where users inspect both reconstructed 3D semantic space and raw ultrasonic/MTI/RF physics simultaneously. |
+| **`v6.0.0`** *(Current)* | **2×2 Orthogonal Stereo Acoustic MIMO (`MimoUltrasonicEngine.kt`)** + **Iterative 1D CLEAN PSF Deconvolution** + **200 Hz IMU Freehand Acoustic-SAR Coherent Back-Projector (`AcousticSarBackprojector.kt`)** + **6th Realm `LIDAR` Depth & Surface-Normal Visor (`DepthSurfelRenderer.kt`)** + **PyTorch Teacher-Student `PhantomDepthSuperResNet` (`phantom_depth_v6.bin`, `105.5 KB`)** | Verified live on unrooted Android 16: opportunistic **`96 kHz UNPROCESSED`** stereo HAL locked automatically (`18.5–30.5 kHz`, `B = 12 kHz`, `~1.43 cm` range resolution; safe `48 kHz` / `18.0–23.4 kHz` fallback on capped devices), rendering bilateral-filtered Lambertian normal-shaded depth surfels at `59 FPS` (`23.7 ms` SAR DSP, zero GC allocations). | Reaches the physical sensing ceiling of a stock unrooted smartphone with zero external hardware: sweeps synthesize a virtual phased-array aperture (`14 cm → 40+ cm`) and render camera-like depth/surface-normal shading with MTI life highlights. |
 
 ---
 
@@ -108,8 +109,9 @@ flowchart TD
   1. **`3D MAP`** — Full Progressive Semantic 3D House (extruded cyan walls, translucent violet furniture blocks, emerald doorway portals, ferromagnetic markers, cyan walk path, 2D mini-floorplan & multi-life tracks).
   2. **`HEAT`** — 3D Floor Spectral RF/Acoustic Energy + Volumetric Living Thermal Plumes.
   3. **`MESH`** — Pure 3D Architectural LiDAR Wireframe + Wall Curtains + Range Rings.
-  4. **`SPECTRUM`** *(New in v5.0.0)* — Raw Machine-Vision 3-Panel Waterfall Stack (**Ultrasonic B-Scan**, **Complex-Phase MTI Micro-Doppler**, **Multi-Band RF Tensor**).
-  5. **`LIVE`** — Pitch-Black Isolation of corroborated Multi-Human / Pet Clusters + Velocity Vectors.
+  4. **`SPECTRUM`** — Raw Machine-Vision 3-Panel Waterfall Stack (**Ultrasonic B-Scan**, **Complex-Phase MTI Micro-Doppler**, **Multi-Band RF Tensor**).
+  5. **`LIDAR`** *(New in v6.0.0)* — Camera-Like **2×2 MIMO + 1D CLEAN + 16-Frame Freehand Acoustic-SAR** Bilateral Depth & Lambertian Surface-Normal Visor (`0.35–5.20 m`) with live MTI life overlay.
+  6. **`LIVE`** — Pitch-Black Isolation of corroborated Multi-Human / Pet Clusters + Velocity Vectors.
 - **Center — Shutter Ring:**
   - **Single Tap:** Crisp flash + haptic click → saves **100% lossless `.PNG`** to `Pictures/PhantomRF/` with thumbnail preview & 1-tap Share.
   - **Press & Hold:** Ring turns crimson → records **Hardware H.264 `.MP4`** (`720×1280 @ 30 FPS, 6 Mbps`) to `Movies/PhantomRF/` with live `REC MM:SS` timer.

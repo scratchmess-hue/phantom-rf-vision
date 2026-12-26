@@ -232,6 +232,7 @@ private fun ModeOrbButton(
         VisionMode.HEAT -> PhantomColors.GhostAmber
         VisionMode.MESH -> PhantomColors.BruisedViolet
         VisionMode.SPECTRUM -> PhantomColors.SpectralMint
+        VisionMode.LIDAR_VIEW -> Color(0xFF7BE8FF)
         VisionMode.BONES -> PhantomColors.SpectralWhite
     }
 
@@ -290,6 +291,20 @@ private fun ModeOrbButton(
                             strokeWidth = 2.2.dp.toPx(),
                         )
                     }
+                }
+                VisionMode.LIDAR_VIEW -> {
+                    // Camera-like depth-visor frustum reticle + surface-normal diamond
+                    val pad = size.minDimension * 0.14f
+                    val box = size.minDimension - pad * 2f
+                    drawRoundRect(
+                        color = orbColor,
+                        topLeft = Offset(pad, pad),
+                        size = Size(box, box),
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                        style = Stroke(1.6.dp.toPx()),
+                    )
+                    drawCircle(orbColor.copy(alpha = 0.35f), radius = r * 0.50f, center = c)
+                    drawCircle(PhantomColors.SpectralWhite, radius = r * 0.20f, center = c)
                 }
                 VisionMode.BONES -> {
                     // Minimal skeletal glyph (head + spine + limbs)

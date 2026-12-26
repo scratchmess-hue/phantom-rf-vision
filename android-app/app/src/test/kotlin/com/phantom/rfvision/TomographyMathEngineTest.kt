@@ -237,4 +237,24 @@ class TomographyMathEngineTest {
             tmp.delete()
         }
     }
+
+    @Test
+    fun acousticSarBackprojectorRunsZuptAndBilateralFilterCleanly() {
+        val sar = com.phantom.rfvision.dsp.AcousticSarBackprojector()
+        val idRot = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+        // Feed 200 Hz IMU ticks with gentle lateral sweep then ZUPT pause
+        var ts = 1_000_000_000L
+        for (i in 0 until 20) {
+            ts += 5_000_000L
+            sar.updateImu(ts, 0.35f, 0.05f, 0.0f, 0.12f, idRot)
+        }
+        for (i in 0 until 15) {
+            ts += 5_000_000L
+            sar.updateImu(ts, 0.01f, 0.01f, 0.0f, 0.01f, idRot)
+        }
+        assertEquals(32 * 24, sar.depthMap.size)
+        assertEquals(32 * 24, sar.confidenceMap.size)
+        assertEquals(32 * 24, sar.mtiMap.size)
+        assertTrue(sar.depthMap.all { it in 0.35f..5.20f })
+    }
 }
