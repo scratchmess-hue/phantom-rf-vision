@@ -17,6 +17,7 @@ import com.phantom.rfvision.dsp.PhantomFrame
 import com.phantom.rfvision.dsp.RealDynamicCluster3D
 import com.phantom.rfvision.dsp.SlamSceneState
 import com.phantom.rfvision.dsp.TomographyMathEngine
+import com.phantom.rfvision.dsp.Vec2
 import com.phantom.rfvision.dsp.Vec3
 import com.phantom.rfvision.dsp.VoxelCell3D
 import com.phantom.rfvision.dsp.VoxelKind
@@ -268,6 +269,7 @@ class GhostRenderer {
         }
 
         // 5. Real Measured Dynamic Moving Clusters (LOW/PET & HUMAN) — ZERO FAKE HALLUCINATIONS!
+        if (mode != VisionMode.HEAT) drawRetiredMotionTrails(canvas, cam, slam)
         val sortedClusters = slam.dynamicClusters.sortedByDescending { c ->
             cam.project(c.center).depth
         }
@@ -896,12 +898,22 @@ class GhostRenderer {
             labelPaint.textSize = (floorPt.scale * 0.14f).coerceIn(17f, 26f)
             labelPaint.color = ringCol
             canvas.drawText(
-                "${cluster.moverClass.tag} · ${"%.1f".format(cluster.rangeFromUserM)}m",
+                "M#${cluster.motionNo} · ${cluster.moverClass.tag} · ${"%.1f".format(cluster.rangeFromUserM)}m",
                 floorPt.sx,
                 floorPt.sy + labelPaint.textSize * 1.45f,
                 labelPaint,
             )
+            labelPaint.textSize *= 0.78f
+            canvas.drawText(
+                "${"%.0f".format(cluster.ageSec)}s · ${"%.1f".format(cluster.pathLenM)}m path · ${"%.2f".format(speed)}m/s",
+                floorPt.sx,
+                floorPt.sy + labelPaint.textSize * 3.4f,
+                labelPaint,
+            )
         }
+
+        // Traced floor path of this exact numbered movement
+        drawMotionTrail3D(canvas, cam, cluster.trail, ringCol, alpha)
 
         // 2. ALWAYS render the actual raw measured 3D echo points of this cluster!
         for (ep in cluster.echoPoints3d) {
@@ -959,6 +971,40 @@ class GhostRenderer {
                 val oval = RectF(headP.sx - hr * 0.85f, headP.sy - hr, headP.sx + hr * 0.85f, headP.sy + hr)
                 canvas.drawOval(oval, glowStrokePaint)
                 canvas.drawOval(oval, strokePaint)
+            }
+        }
+    }
+
+    private fun drawMotionTrail3D(canvas: Canvas, cam: Camera3D, trail: List<Vec2>, color: Int, alpha: Int) {
+        if (trail.size < 2) return
+        strokePaint.strokeWidth = 2.2f
+        for (i in 1 until trail.size) {
+            val a = cam.project(trail[i - 1].x, trail[i - 1].y, 0.04f)
+            val b = cam.project(trail[i].x, trail[i].y, 0.04f)
+            if (!a.visible || !b.visible) continue
+            val fade = (0.25f + 0.75f * i / trail.size)
+            strokePaint.color = Color.argb((alpha * fade).toInt().coerceIn(20, 255), Color.red(color), Color.green(color), Color.blue(color))
+            canvas.drawLine(a.sx, a.sy, b.sx, b.sy, strokePaint)
+        }
+        val s = cam.project(trail[0].x, trail[0].y, 0.04f)
+        if (s.visible) {
+            fillPaint.color = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+            canvas.drawCircle(s.sx, s.sy, 4.5f, fillPaint)
+        }
+    }
+
+    /** Faded traced paths of retired numbered movements so the user can see exactly where each one went. */
+    private fun drawRetiredMotionTrails(canvas: Canvas, cam: Camera3D, slam: SlamSceneState) {
+        for (m in slam.motionLog) {
+            if (m.active || m.trail.size < 2) continue
+            val col = Color.rgb(150, 120, 200)
+            drawMotionTrail3D(canvas, cam, m.trail, col, 110)
+            val end = m.trail.last()
+            val p = cam.project(end.x, end.y, 0.05f)
+            if (p.visible) {
+                labelPaint.textSize = 17f
+                labelPaint.color = Color.argb(150, 180, 160, 230)
+                canvas.drawText("M#${m.motionNo} (gone)", p.sx, p.sy - 8f, labelPaint)
             }
         }
     }

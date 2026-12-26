@@ -153,6 +153,33 @@ class TomographyMathEngineTest {
         assertTrue(state.mappedAreaSqM > 1.0f)
         assertTrue(state.dynamicClusters.isNotEmpty())
         assertEquals(MoverClass.LOW_MOVER, state.dynamicClusters.first().moverClass)
+        // Confirmed movement receives a unique number and appears in the motion log
+        assertEquals(1, state.dynamicClusters.first().motionNo)
+        assertTrue(state.totalMotions >= 1)
+        assertTrue(state.motionLog.any { it.motionNo == 1 && it.active })
+    }
+
+    @Test
+    fun transientSingleEchoNeverConsumesMotionNumber() {
+        val rfEngine = TomographyMathEngine()
+        val slam = Progressive3DSlamEngine()
+        val rfFrame = rfEngine.process(SensorBatch(timestampMs = 1000L))
+        var state = slam.update(
+            AcousticSonarSnapshot(active = true, directPathLocked = true, pulseCount = 0),
+            rfFrame, ImuMotionSample(pitchRad = -(PI / 2.0).toFloat()), Vec2(0f, 0f), 0, 0f, "HANDHELD", 1000L
+        )
+        // Only 2 MTI echoes in 300 ms -> must remain tentative (unnumbered, invisible)
+        for (p in 1..2) {
+            val t = 1000L + p * 150L
+            val snap = AcousticSonarSnapshot(
+                active = true, directPathLocked = true, pulseCount = p.toLong(), nearestWallMeters = 2.0f,
+                peaks = listOf(AcousticBouncePeak(rangeMeters = 2.0f, snrDb = 15f, strength = 0.8f, isDynamicMti = true, lateralAngleRad = 0f)),
+                timestampMs = t,
+            )
+            state = slam.update(snap, rfFrame, ImuMotionSample(pitchRad = -(PI / 2.0).toFloat()), Vec2(0f, 0f), 0, 0f, "HANDHELD", t)
+        }
+        assertEquals(0, state.dynamicClusters.size)
+        assertEquals(0, state.totalMotions)
     }
 
     @Test

@@ -469,6 +469,33 @@ private fun SecretTelemetryDrawer(
             right = "SENSORS",
             rightVal = "${slam.activeSensorsCount} ON",
         )
+        // Numbered Motion Log: every confirmed unique movement keeps its number + traced path length
+        Text(
+            text = "MOTION LOG \u00b7 ${slam.totalMotions} unique",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.5.sp,
+            letterSpacing = 1.2.sp,
+            color = PhantomColors.GhostAmber,
+            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+        )
+        if (slam.motionLog.isEmpty()) {
+            Text(
+                text = "  no confirmed movement yet (needs >= 4 echoes over 0.8 s while phone is steady)",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 8.8.sp,
+                color = PhantomColors.MutedAsh,
+            )
+        } else {
+            for (m in slam.motionLog.take(5)) {
+                val durS = ((m.lastSeenMs - m.firstSeenMs) / 1000f).coerceAtLeast(0f)
+                Text(
+                    text = "  M#${m.motionNo} ${if (m.active) "LIVE" else "gone"} \u00b7 ${m.moverClass.tag} \u00b7 ${"%.1f".format(durS)}s \u00b7 ${"%.1f".format(m.pathLenM)}m \u00b7 max ${"%.2f".format(m.peakSpeedMps)}m/s",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.8.sp,
+                    color = if (m.active) PhantomColors.PhosphorCyan else PhantomColors.MutedAsh,
+                )
+            }
+        }
         TelemetryRow(
             left = "RF",
             leftVal = "WIFI:${t.wifiCount}(${t.wifiBestDbm}dBm) ${t.cellRat}:${t.cellCount} BLE:${t.bleCount}",

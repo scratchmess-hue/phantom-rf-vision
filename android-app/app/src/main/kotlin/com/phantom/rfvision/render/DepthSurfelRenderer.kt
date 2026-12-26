@@ -62,6 +62,13 @@ class DepthSurfelRenderer(
                 val baseLuma = (lambert * (0.22f + 0.78f * depthProx) * confGate).coerceIn(0f, 1f)
                 val edgeBoost = (edgeCrease * 0.45f * confGate).coerceIn(0f, 0.45f)
 
+                // Honest masking: pixels with no coherent echo (low SAR confidence) or pinned at max range
+                // render as void instead of a fake bright surface.
+                if ((c < 0.12f || d > maxRangeM - 0.15f) && m < 0.15f) {
+                    pixels[py * outW + px] = Color.rgb(4, 6, 10)
+                    continue
+                }
+
                 val r = ((baseLuma * 0.78f + edgeBoost * 0.35f + m * 0.95f) * 255f).toInt().coerceIn(0, 255)
                 val g = ((baseLuma * 0.94f + edgeBoost * 0.85f + m * 0.25f) * 255f).toInt().coerceIn(0, 255)
                 val b = ((baseLuma * 1.00f + edgeBoost * 0.95f - m * 0.20f) * 255f).toInt().coerceIn(0, 255)

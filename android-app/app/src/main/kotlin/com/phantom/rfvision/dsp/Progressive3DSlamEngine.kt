@@ -70,6 +70,22 @@ data class RealDynamicCluster3D(
     val moverClass: MoverClass,
     val echoPoints3d: List<Vec3>,
     val fittedSkeleton3d: List<Vec3>?,
+    val motionNo: Int = id,
+    val trail: List<Vec2> = emptyList(),
+    val ageSec: Float = 0f,
+    val pathLenM: Float = 0f,
+)
+
+/** One numbered unique movement (M#N) — persists after the mover leaves so its exact path can be traced. */
+data class MotionLogEntry(
+    val motionNo: Int,
+    val moverClass: MoverClass,
+    val firstSeenMs: Long,
+    val lastSeenMs: Long,
+    val pathLenM: Float,
+    val peakSpeedMps: Float,
+    val active: Boolean,
+    val trail: List<Vec2>,
 )
 
 data class LiveSonarRay3D(
@@ -118,6 +134,8 @@ data class SlamSceneState(
     val mtiProfile64: FloatArray = FloatArray(64),
     val waterfallRange32x64: FloatArray = FloatArray(32 * 64),
     val waterfallMti32x64: FloatArray = FloatArray(32 * 64),
+    val motionLog: List<MotionLogEntry> = emptyList(),
+    val totalMotions: Int = 0,
 )
 
 /**
@@ -172,10 +190,19 @@ class Progressive3DSlamEngine {
         var lastHitMs: Long = 0L,
         var gaitPhase: Float = 0f,
         val points: ArrayList<Vec3> = ArrayList(32),
+        val firstSeenMs: Long = 0L,
+        var hits: Int = 1,
+        var motionNo: Int = 0,          // 0 = tentative (unconfirmed), >0 = confirmed unique movement number
+        val trail: ArrayList<Vec2> = ArrayList(120),
+        var pathLen: Float = 0f,
+        var peakSpeed: Float = 0f,
+        var lastClass: MoverClass = MoverClass.HUMAN_MOVER,
     )
 
     private val clusterTracks = ArrayList<ClusterTrack>(MAX_LIFE_TRACKS)
     private var nextClusterId = 1
+    private var nextMotionNo = 1
+    private val retiredMotions = ArrayList<MotionLogEntry>(12)
 
     private var epochStartMs: Long = System.currentTimeMillis()
     private var epochIndex: Int = 0
@@ -194,6 +221,8 @@ class Progressive3DSlamEngine {
         walkTrail.clear()
         dynamicEchoBuffer.clear()
         clusterTracks.clear()
+        retiredMotions.clear()
+        nextMotionNo = 1
         committedVoxels = emptyList()
         committedWallQuads = emptyList()
         committedDoorways = emptyList()
@@ -386,6 +415,8 @@ class Progressive3DSlamEngine {
             exploredFloorCells = committedExploredFloor,
             walkPath3d = walkTrail.toList(),
             dynamicClusters = activeClusters,
+            motionLog = buildMotionLog(),
+            totalMotions = nextMotionNo - 1,
             liveSonarRay = LiveSonarRay3D(phonePos, dir, liveHits, liveDynHits),
             mappedAreaSqM = mappedAreaSqM,
             mappedVoxelCount = committedVoxels.size,
@@ -608,14 +639,31 @@ class Progressive3DSlamEngine {
                 best.height = 0.75f * best.height + 0.25f * zMax.coerceIn(0.30f, 1.95f)
                 best.confidence = 0.68f * best.confidence + 0.32f * conf
                 best.lastHitMs = nowMs
+                best.hits++
                 best.points.clear(); best.points.addAll(pts.takeLast(28))
                 matched.add(best.id)
+
+                // M-of-N confirmation: a unique movement number is assigned ONLY after >= 4 corroborated
+                // updates spanning >= 0.8 s, so transient multipath echoes never consume a number.
+                if (best.motionNo == 0 && best.hits >= 4 && nowMs - best.firstSeenMs >= 800L) {
+                    best.motionNo = nextMotionNo++
+                }
+                if (best.motionNo > 0) {
+                    val last = best.trail.lastOrNull()
+                    if (last == null || hypot(best.x - last.x, best.y - last.y) > 0.08f) {
+                        if (last != null) best.pathLen += hypot(best.x - last.x, best.y - last.y)
+                        best.trail.add(Vec2(best.x, best.y))
+                        if (best.trail.size > 120) best.trail.removeAt(0)
+                    }
+                    best.peakSpeed = max(best.peakSpeed, hypot(best.vx, best.vy))
+                }
             } else if (clusterTracks.size < MAX_LIFE_TRACKS && conf > 0.38f) {
                 clusterTracks.add(
                     ClusterTrack(
                         id = nextClusterId++, x = center.x, y = center.y, z = center.z,
                         height = zMax.coerceIn(0.30f, 1.95f), confidence = conf * 0.78f,
                         lastHitMs = nowMs, points = ArrayList(pts.takeLast(28)),
+                        firstSeenMs = nowMs,
                     )
                 )
             }
@@ -626,16 +674,31 @@ class Progressive3DSlamEngine {
             val tr = iter.next()
             if (tr.id !in matched) {
                 tr.confidence *= 0.85f
-                if (tr.confidence < 0.18f || nowMs - tr.lastHitMs > 3000L) iter.remove()
+                if (tr.confidence < 0.18f || nowMs - tr.lastHitMs > 3000L) {
+                    if (tr.motionNo > 0) {
+                        retiredMotions.add(
+                            MotionLogEntry(
+                                motionNo = tr.motionNo, moverClass = tr.lastClass,
+                                firstSeenMs = tr.firstSeenMs, lastSeenMs = tr.lastHitMs,
+                                pathLenM = tr.pathLen, peakSpeedMps = tr.peakSpeed,
+                                active = false, trail = tr.trail.toList(),
+                            )
+                        )
+                        if (retiredMotions.size > 10) retiredMotions.removeAt(0)
+                    }
+                    iter.remove()
+                }
             }
         }
 
-        return clusterTracks.filter { it.confidence >= 0.32f }.map { tr ->
+        // Only CONFIRMED numbered movements are shown — tentative tracks stay invisible.
+        return clusterTracks.filter { it.confidence >= 0.32f && it.motionNo > 0 }.map { tr ->
             val mClass = when {
                 tr.height < 0.85f && tr.z < 0.75f -> MoverClass.LOW_MOVER
                 tr.height < 1.35f -> MoverClass.HUMAN_SEATED
                 else -> MoverClass.HUMAN_MOVER
             }
+            tr.lastClass = mClass
             val distM = hypot(tr.x - phonePos.x, tr.y - phonePos.y)
             val skel = if (mClass != MoverClass.LOW_MOVER && tr.confidence >= 0.44f) {
                 fitMeasuredHumanSkeleton(tr, phonePos, seated = mClass == MoverClass.HUMAN_SEATED)
@@ -647,8 +710,22 @@ class Progressive3DSlamEngine {
                 heightMeters = tr.height, rangeFromUserM = distM,
                 velocity = Vec2(tr.vx, tr.vy), confidence = tr.confidence,
                 moverClass = mClass, echoPoints3d = tr.points.toList(), fittedSkeleton3d = skel,
+                motionNo = tr.motionNo, trail = tr.trail.toList(),
+                ageSec = (nowMs - tr.firstSeenMs) / 1000f, pathLenM = tr.pathLen,
             )
         }
+    }
+
+    private fun buildMotionLog(): List<MotionLogEntry> {
+        val live = clusterTracks.filter { it.motionNo > 0 }.map { tr ->
+            MotionLogEntry(
+                motionNo = tr.motionNo, moverClass = tr.lastClass,
+                firstSeenMs = tr.firstSeenMs, lastSeenMs = tr.lastHitMs,
+                pathLenM = tr.pathLen, peakSpeedMps = tr.peakSpeed,
+                active = true, trail = tr.trail.toList(),
+            )
+        }
+        return (live + retiredMotions).sortedByDescending { it.motionNo }.take(10)
     }
 
     private fun fitMeasuredHumanSkeleton(tr: ClusterTrack, phonePos: Vec3, seated: Boolean): List<Vec3> {
