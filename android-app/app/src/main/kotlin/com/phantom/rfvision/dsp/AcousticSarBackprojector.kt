@@ -11,11 +11,10 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Freehand Acoustic Synthetic Aperture Radar (SAR) Coherent Back-Projector (PHANTOM v6.0.0).
- *
- * Combines a 16-frame sliding window of 2x2 MIMO complex echoes + 200 Hz IMU pose
- * to synthesize a ~30 cm virtual phased array during gentle hand sweeps, outputting a
- * camera-like 32x24 metric depth, confidence, and MTI motion map with zero GC allocations.
+ * Hybrid Coherent/Incoherent Acoustic SAR Back-Projector (PHANTOM v7.0).
+ * - Uses INCOHERENT envelope backprojection (|z|) when moving/panning so IMU drift
+ *   never causes destructive phase cancellation at 20 kHz.
+ * - Uses COHERENT phase summation only when stationary (ZUPT locked).
  */
 class AcousticSarBackprojector(
     val width: Int = 32,
@@ -29,9 +28,6 @@ class AcousticSarBackprojector(
     companion object {
         private const val WINDOW_FRAMES = 16
         private const val SPEED_OF_SOUND = MimoUltrasonicEngine.SPEED_OF_SOUND
-
-        // Approximate physical speaker/mic offsets in phone body frame (meters, portrait):
-        // Tx0 (Top earpiece), Tx1 (Bottom speaker), Rx0 (Top mic), Rx1 (Bottom mic)
         private val TX_BODY_Y = floatArrayOf(+0.072f, -0.072f)
         private val RX_BODY_Y = floatArrayOf(+0.070f, -0.070f)
         private val RX_BODY_X = floatArrayOf(-0.012f, +0.012f)
@@ -56,7 +52,6 @@ class AcousticSarBackprojector(
     @Volatile var syntheticApertureCm: Float = 14.4f
         private set
 
-    // Short-horizon IMU dead-reckoning state (high-pass damped to prevent drift)
     private val imuLock = Any()
     private val curPos = FloatArray(3)
     private val curVel = FloatArray(3)
@@ -64,21 +59,19 @@ class AcousticSarBackprojector(
     private val snapPos = FloatArray(3)
     private val snapRot = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
     private var lastImuNs = 0L
+    private var isStationary = true
 
-    // Precomputed unit camera-frustum ray directions (phone body frame, -Z forward)
     private val rayX = FloatArray(width * height)
     private val rayY = FloatArray(width * height)
     private val rayZ = FloatArray(width * height)
     private val depthLut = FloatArray(depthSlices)
 
-    // Outputs: metric depth (m), confidence [0..1], and MTI motion energy [0..1]
     val depthMap = FloatArray(width * height) { maxRangeM }
     val confidenceMap = FloatArray(width * height)
     val mtiMap = FloatArray(width * height)
     private val rawDepth = FloatArray(width * height)
     private val tempDepth = FloatArray(width * height)
 
-    // Pre-allocated MTI scratch buffers (zero heap allocations in hot loop)
     private val mtiRange = FloatArray(MimoUltrasonicEngine.RANGE_BINS)
     private val prevCh0Re = FloatArray(MimoUltrasonicEngine.RANGE_BINS)
     private val prevCh0Im = FloatArray(MimoUltrasonicEngine.RANGE_BINS)
@@ -101,9 +94,7 @@ class AcousticSarBackprojector(
             }
         }
         val step = (maxRangeM - minRangeM) / (depthSlices - 1)
-        for (s in 0 until depthSlices) {
-            depthLut[s] = minRangeM + s * step
-        }
+        for (s in 0 until depthSlices) depthLut[s] = minRangeM + s * step
     }
 
     fun reset() {
@@ -111,6 +102,7 @@ class AcousticSarBackprojector(
             curPos.fill(0f)
             curVel.fill(0f)
             lastImuNs = 0L
+            isStationary = true
         }
         head = 0
         frameCount = 0
@@ -123,9 +115,6 @@ class AcousticSarBackprojector(
         syntheticApertureCm = 14.4f
     }
 
-    /**
-     * Feed at 200 Hz from Android SensorEventListener (TYPE_LINEAR_ACCELERATION + TYPE_ROTATION_VECTOR).
-     */
     fun updateImu(
         timestampNs: Long,
         linAccBodyX: Float,
@@ -143,14 +132,13 @@ class AcousticSarBackprojector(
             val dt = ((timestampNs - lastImuNs) * 1e-9f).coerceIn(0.001f, 0.05f)
             lastImuNs = timestampNs
 
-            // Rotate body linear acceleration into world frame
             val ax = curRot[0] * linAccBodyX + curRot[1] * linAccBodyY + curRot[2] * linAccBodyZ
             val ay = curRot[3] * linAccBodyX + curRot[4] * linAccBodyY + curRot[5] * linAccBodyZ
             val az = curRot[6] * linAccBodyX + curRot[7] * linAccBodyY + curRot[8] * linAccBodyZ
             val accNorm = sqrt(ax * ax + ay * ay + az * az)
 
-            // Zero-Velocity Update (ZUPT) + exponential leak keeps SAR local trajectory drift-free
-            if (accNorm < 0.12f && gyroNormRadS < 0.08f) {
+            isStationary = accNorm < 0.15f && gyroNormRadS < 0.10f
+            if (isStationary) {
                 curVel[0] *= 0.65f; curVel[1] *= 0.65f; curVel[2] *= 0.65f
             } else {
                 val leak = exp(-dt / 0.35f)
@@ -164,17 +152,16 @@ class AcousticSarBackprojector(
         }
     }
 
-    /**
-     * Push a new 2x2 MIMO acoustic frame and solve the 32x24 SAR depth image (zero heap allocations).
-     */
     fun pushAndReconstruct(
         engine: MimoUltrasonicEngine,
         isPanGated: Boolean,
     ) {
         val t0 = System.nanoTime()
+        val useCoherentPhase: Boolean
         synchronized(imuLock) {
             System.arraycopy(curPos, 0, snapPos, 0, 3)
             System.arraycopy(curRot, 0, snapRot, 0, 9)
+            useCoherentPhase = isStationary && !isPanGated
         }
 
         val f = ring[head]
@@ -191,15 +178,12 @@ class AcousticSarBackprojector(
             System.arraycopy(engine.mimoIm[c], 0, f.im[c], 0, MimoUltrasonicEngine.RANGE_BINS)
         }
 
-        // Compute stationary MTI motion energy per range bin (pre-allocated buffer)
         mtiRange.fill(0f)
         if (!isPanGated) {
             val curRe = engine.mimoRe[0]
             val curIm = engine.mimoIm[0]
             for (r in MimoUltrasonicEngine.DIRECT_BLEED_BINS until MimoUltrasonicEngine.RANGE_BINS) {
-                val dRe = curRe[r] - prevCh0Re[r]
-                val dIm = curIm[r] - prevCh0Im[r]
-                mtiRange[r] = hypot(dRe, dIm)
+                mtiRange[r] = hypot(curRe[r] - prevCh0Re[r], curIm[r] - prevCh0Im[r])
             }
         }
         System.arraycopy(engine.mimoRe[0], 0, prevCh0Re, 0, MimoUltrasonicEngine.RANGE_BINS)
@@ -208,7 +192,6 @@ class AcousticSarBackprojector(
         head = (head + 1) % WINDOW_FRAMES
         frameCount = min(frameCount + 1, WINDOW_FRAMES)
 
-        // Measure current synthetic aperture span across active ring frames
         var minX = snapPos[0]; var maxX = snapPos[0]
         var minY = snapPos[1]; var maxY = snapPos[1]
         for (m in 0 until frameCount) {
@@ -219,14 +202,13 @@ class AcousticSarBackprojector(
             if (sf.pos[1] < minY) minY = sf.pos[1]
             if (sf.pos[1] > maxY) maxY = sf.pos[1]
         }
-        syntheticApertureCm = max(14.4f, (14.4f + hypot(maxX - minX, maxY - minY) * 100f))
+        syntheticApertureCm = max(14.4f, 14.4f + hypot(maxX - minX, maxY - minY) * 100f)
 
         val fs = engine.sampleRateHz.toFloat()
         val twoPiFc = (2.0 * PI * engine.centerFreqHz).toFloat()
         val invC = 1f / SPEED_OF_SOUND
         val maxBin = MimoUltrasonicEngine.RANGE_BINS - 2
 
-        // Coherent SAR Back-Projection across every frustum ray (u, v)
         for (idx in 0 until width * height) {
             val rx = snapRot[0] * rayX[idx] + snapRot[1] * rayY[idx] + snapRot[2] * rayZ[idx]
             val ry = snapRot[3] * rayX[idx] + snapRot[4] * rayY[idx] + snapRot[5] * rayZ[idx]
@@ -245,6 +227,7 @@ class AcousticSarBackprojector(
 
                 var sumRe = 0f
                 var sumIm = 0f
+                var sumEnv = 0f
 
                 for (m in 0 until frameCount) {
                     val sf = ring[m]
@@ -255,7 +238,6 @@ class AcousticSarBackprojector(
                     val dRx0 = dist3(wx, wy, wz, sf.rxPos[0])
                     val dRx1 = dist3(wx, wy, wz, sf.rxPos[1])
 
-                    // 4 virtual MIMO paths: 0=(Tx0,Rx0), 1=(Tx1,Rx0), 2=(Tx0,Rx1), 3=(Tx1,Rx1)
                     for (c in 0 until 4) {
                         val pathM = when (c) {
                             0 -> dTx0 + dRx0
@@ -272,15 +254,20 @@ class AcousticSarBackprojector(
                         val eRe = sf.re[c][bin0] + frac * (sf.re[c][bin0 + 1] - sf.re[c][bin0])
                         val eIm = sf.im[c][bin0] + frac * (sf.im[c][bin0 + 1] - sf.im[c][bin0])
 
-                        val phase = twoPiFc * tau
-                        val cp = cos(phase)
-                        val sp = sin(phase)
-                        sumRe += eRe * cp - eIm * sp
-                        sumIm += eRe * sp + eIm * cp
+                        if (useCoherentPhase) {
+                            val phase = twoPiFc * tau
+                            val cp = cos(phase)
+                            val sp = sin(phase)
+                            sumRe += eRe * cp - eIm * sp
+                            sumIm += eRe * sp + eIm * cp
+                        } else {
+                            // Incoherent envelope summation: immune to sub-wavelength IMU drift!
+                            sumEnv += hypot(eRe, eIm)
+                        }
                     }
                 }
 
-                val mag = hypot(sumRe, sumIm)
+                val mag = if (useCoherentPhase) hypot(sumRe, sumIm) else sumEnv
                 meanScore += mag
                 if (mag > bestScore) {
                     bestScore = mag
@@ -304,13 +291,9 @@ class AcousticSarBackprojector(
         lastDspMs = (System.nanoTime() - t0) * 1e-6f
     }
 
-    /**
-     * Fast 3x3 bilateral filter smooths acoustic speckle on flat walls while keeping
-     * doorway, furniture, and human silhouette depth discontinuities sharp.
-     */
     private fun applyEdgePreservingBilateralFilter() {
         System.arraycopy(depthMap, 0, tempDepth, 0, depthMap.size)
-        val invSigmaRange2 = 1f / (2f * 0.22f * 0.22f) // 22 cm depth edge threshold
+        val invSigmaRange2 = 1f / (2f * 0.22f * 0.22f)
         for (y in 1 until height - 1) {
             for (x in 1 until width - 1) {
                 val cIdx = y * width + x
@@ -334,23 +317,14 @@ class AcousticSarBackprojector(
         }
     }
 
-    private fun bodyToWorld(
-        p: FloatArray,
-        r: FloatArray,
-        bx: Float,
-        by: Float,
-        bz: Float,
-        out: FloatArray,
-    ) {
+    private fun bodyToWorld(p: FloatArray, r: FloatArray, bx: Float, by: Float, bz: Float, out: FloatArray) {
         out[0] = p[0] + r[0] * bx + r[1] * by + r[2] * bz
         out[1] = p[1] + r[3] * bx + r[4] * by + r[5] * bz
         out[2] = p[2] + r[6] * bx + r[7] * by + r[8] * bz
     }
 
     private fun dist3(x: Float, y: Float, z: Float, q: FloatArray): Float {
-        val dx = x - q[0]
-        val dy = y - q[1]
-        val dz = z - q[2]
+        val dx = x - q[0]; val dy = y - q[1]; val dz = z - q[2]
         return sqrt(dx * dx + dy * dy + dz * dz)
     }
 }

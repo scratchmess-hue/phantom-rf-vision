@@ -357,8 +357,8 @@ def assemble_apk(variant: str = "release") -> Path:
         "--extra-packages", extra_pkgs_arg,
         "--min-sdk-version", "26",
         "--target-sdk-version", "35",
-        "--version-code", "7",
-        "--version-name", "6.1.0",
+        "--version-code", "8",
+        "--version-name", "7.0.0",
         "-o", str(res_ap),
         str(res_flat),
     ]
@@ -531,7 +531,7 @@ def assemble_apk(variant: str = "release") -> Path:
         check=True,
     )
 
-    out_apk = ANDROID_ROOT / f"app/build/outputs/apk/{variant}/Phantom-Visionless-Vision-v6.1.0.apk"
+    out_apk = ANDROID_ROOT / f"app/build/outputs/apk/{variant}/Phantom-Visionless-Vision-v7.0.0.apk"
     out_apk.parent.mkdir(parents=True, exist_ok=True)
     res = subprocess.run(
         [
@@ -552,7 +552,7 @@ def assemble_apk(variant: str = "release") -> Path:
 
     dist_dir = PROJECT_ROOT / "dist"
     dist_dir.mkdir(parents=True, exist_ok=True)
-    final_dist = dist_dir / "Phantom-Visionless-Vision-v6.1.0.apk"
+    final_dist = dist_dir / "Phantom-Visionless-Vision-v7.0.0.apk"
     shutil.copy2(out_apk, final_dist)
 
     dl = Path("/sdcard/Download")

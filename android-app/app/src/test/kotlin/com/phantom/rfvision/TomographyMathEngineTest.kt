@@ -284,4 +284,43 @@ class TomographyMathEngineTest {
         assertEquals(32 * 24, sar.mtiMap.size)
         assertTrue(sar.depthMap.all { it in 0.35f..5.20f })
     }
+
+    @Test
+    fun v7ZeroFakeSkeletonsAndFrequencyClassifiesPetLevel() {
+        val rfEngine = TomographyMathEngine()
+        val slam = Progressive3DSlamEngine()
+        val rfFrame = rfEngine.process(
+            SensorBatch(
+                emitters = listOf(RfEmitterSample(77, RfModality.WIFI, -48f, 5180, timestampMs = 1000L)),
+                timestampMs = 1000L,
+            )
+        )
+        // Honest RF gate: zero fake 3D router coordinates and zero fake 17-joint RF skeletons
+        assertTrue(rfFrame.emitters3d.isEmpty())
+        assertTrue(rfFrame.people3d.isEmpty())
+
+        // Hold phone level (pitch = -PI/2 -> z = 1.20m) with a 1.5 Hz pet/panting Doppler signature
+        var state = slam.update(
+            AcousticSonarSnapshot(active = true, directPathLocked = true, pulseCount = 0),
+            rfFrame, ImuMotionSample(pitchRad = -(PI / 2.0).toFloat()), Vec2(0f, 0f), 0, 0f, "HANDHELD", 1000L
+        )
+        for (p in 1..20) {
+            val t = 1000L + p * 160L
+            val snap = AcousticSonarSnapshot(
+                active = true, directPathLocked = true, pulseCount = p.toLong(), nearestWallMeters = 1.9f,
+                peaks = listOf(
+                    AcousticBouncePeak(
+                        rangeMeters = 1.9f, snrDb = 16f, strength = 0.85f,
+                        isDynamicMti = true, lateralAngleRad = 0f, dominantFreqHz = 1.5f,
+                    )
+                ),
+                timestampMs = t,
+            )
+            state = slam.update(snap, rfFrame, ImuMotionSample(pitchRad = -(PI / 2.0).toFloat()), Vec2(0f, 0f), 0, 0f, "HANDHELD", t)
+        }
+        assertTrue(state.dynamicClusters.isNotEmpty())
+        val cluster = state.dynamicClusters.first()
+        assertEquals(MoverClass.LOW_MOVER, cluster.moverClass)
+        assertTrue(cluster.fittedSkeleton3d == null)
+    }
 }

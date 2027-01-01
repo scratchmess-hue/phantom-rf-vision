@@ -904,8 +904,9 @@ class GhostRenderer {
                 labelPaint,
             )
             labelPaint.textSize *= 0.78f
+            val freqTag = if (cluster.dominantFreqHz > 0.1f) " · ${"%.2f".format(cluster.dominantFreqHz)}Hz" else ""
             canvas.drawText(
-                "${"%.0f".format(cluster.ageSec)}s · ${"%.1f".format(cluster.pathLenM)}m path · ${"%.2f".format(speed)}m/s",
+                "${"%.0f".format(cluster.ageSec)}s · ${"%.1f".format(cluster.pathLenM)}m · ${"%.2f".format(speed)}m/s$freqTag",
                 floorPt.sx,
                 floorPt.sy + labelPaint.textSize * 3.4f,
                 labelPaint,

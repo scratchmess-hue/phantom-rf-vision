@@ -25,27 +25,25 @@ import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Ultrasonic transmission power profile (human-inaudible 18.4–22.8 kHz band). */
 enum class SonarPowerMode(val label: String, val pcmGain: Float) {
-    MAX("ULTRA:MAX", 29500f),      // Full-power human-inaudible Blackman-Harris chirp (~90% FS)
-    PET_SAFE("ULTRA:LOW", 7500f),  // Gentle low-SPL ultrasonic mode if pets are sensitive
-    MUTE("SONAR:MUTE", 0f),        // Passive acoustic listening only (zero speaker emission)
+    MAX("ULTRA:MAX", 29500f),
+    PET_SAFE("ULTRA:LOW", 7500f),
+    MUTE("SONAR:MUTE", 0f),
 }
 
-/** One true physical ultrasonic bounce peak extracted via bandpass Hilbert matched filtering. */
+/** Physical ultrasonic bounce peak with per-peak AoA and Slow-Time Doppler/Respiration frequency. */
 data class AcousticBouncePeak(
-    val rangeMeters: Float,       // Exact physical time-of-flight range (0.35m .. 10.0m)
-    val snrDb: Float,             // True signal-to-noise ratio above room noise floor (dB)
-    val strength: Float,          // Normalized strength [0..1]
-    val isDynamicMti: Boolean,    // True when complex-phase MTI detects living motion / breathing
-    val lateralAngleRad: Float,   // Stereo dual-mic ultrasonic GCC-PHAT angle offset (0 if mono)
+    val rangeMeters: Float,
+    val snrDb: Float,
+    val strength: Float,
+    val isDynamicMti: Boolean,
+    val lateralAngleRad: Float,
+    val dominantFreqHz: Float = 0f, // 0 Hz = static wall, 0.18-0.35 Hz = human breath, 0.35-4.0 Hz = pet/motion
 )
 
-/** Real-time acoustic & ultrasonic telemetry snapshot (~7–8 sweeps/sec). */
 data class AcousticSonarSnapshot(
     val active: Boolean = false,
     val stereoMic: Boolean = false,
@@ -54,12 +52,12 @@ data class AcousticSonarSnapshot(
     val directPathLocked: Boolean = false,
     val powerMode: SonarPowerMode = SonarPowerMode.MAX,
     val ambientRmsDb: Float = -65f,
-    val audibleMotionEnergy: Float = 0f, // Simultaneous passive 80 Hz – 6 kHz footsteps / voice / pet sounds
-    val audibleAzimuthRad: Float = 0f,   // Stereo passive sound direction of arrival
-    val rangeProfile64: FloatArray = FloatArray(64), // True SNR-normalized 0.35m..10m wall bounce trace
-    val mtiProfile64: FloatArray = FloatArray(64),   // True Complex-Phase MTI moving-target trace
-    val waterfallRange32x64: FloatArray = FloatArray(32 * 64), // Rolling 32-frame ultrasonic B-scan waterfall
-    val waterfallMti32x64: FloatArray = FloatArray(32 * 64),   // Rolling 32-frame complex-MTI micro-Doppler waterfall
+    val audibleMotionEnergy: Float = 0f,
+    val audibleAzimuthRad: Float = 0f,
+    val rangeProfile64: FloatArray = FloatArray(64),
+    val mtiProfile64: FloatArray = FloatArray(64),
+    val waterfallRange32x64: FloatArray = FloatArray(32 * 64),
+    val waterfallMti32x64: FloatArray = FloatArray(32 * 64),
     val peaks: List<AcousticBouncePeak> = emptyList(),
     val nearestWallMeters: Float = 0f,
     val peakSnrDb: Float = 0f,
@@ -67,46 +65,30 @@ data class AcousticSonarSnapshot(
 )
 
 /**
- * PHANTOM v4.0 — Human-Inaudible High-Power Ultrasonic FMCW Pulse-Compression Sonar Engine.
- *
- * Key physics & DSP guarantees (zero audible irritation, zero saturation):
- * 1. **Human-Inaudible Ultrasonic Band (`18,400 Hz -> 22,800 Hz`, `fs = 48,000 Hz`, Nyquist = 24 kHz):**
- *    - Smooth **4-term Blackman-Harris window** (`-92 dB` sidelobes) eliminates audible start/stop clicks
- *      even at maximum full-scale output (`~90% FS`)!
- *    - Bandwidth `B = 4,400 Hz` -> physical range resolution `delta_R = c / (2*B) = 3.9 cm` up to `10.0 m`!
- * 2. **Strict Ultrasonic Bandpass Gate in Frequency Domain:**
- *    - Zeroes ALL FFT bins outside `[18,000 Hz .. 23,200 Hz]` before matched filtering -> `> 70 dB`
- *      rejection of speech, TV, fans, and ambient room noise!
- * 3. **Analytic Hilbert Envelope + dB Median Noise-Floor Normalization:**
- *    - Uses one-sided positive frequency matched filtering (`IFFT` -> complex analytic signal `z[n]`)
- *      giving ripple-free envelope `|z[n]|` AND sub-millimeter phase sensitivity for breathing/movement!
- *    - Normalizes every distance bin strictly in **dB above the median ultrasonic noise floor**
- *      (`0 dB .. 28 dB -> [0..1]`), fixing flat saturation and exposing needle-sharp physical bounces!
- * 4. **Complex Phase-Aware Coherent MTI (Moving Target Indicator):**
- *    - Subtracts slow-EMA complex phase+amplitude static background `|z_n - EMA(z_static)|` aligned
- *      to exact sample `directIdx` -> isolates real moving humans & pets from static house walls!
- * 5. **Simultaneous Passive Audible Spectrum & Stereo TDOA (`80 Hz – 6 kHz`):**
- *    - Analyzes audible footsteps, voice, and dog sounds in parallel from the exact same capture buffer!
+ * PHANTOM v7.0 — Zero-Hallucination Ultrasonic Range-Doppler Sonar Engine.
+ * - 18.4–22.8 kHz Blackman-Harris FMCW chirp (delta_R = 3.9 cm)
+ * - 32-frame Slow-Time FFT per range bin for true Zero-Doppler clutter removal & breathing/pet frequency separation
+ * - Per-peak localized stereo GCC-PHAT AoA (resolves multiple targets at different angles)
  */
 class AcousticSonarEngine(private val context: Context) {
 
     companion object {
         const val SAMPLE_RATE = 48_000
         const val SPEED_OF_SOUND = 343.0f
-        const val FFT_SIZE = 4096          // 85.33 ms capture window (~14.6 m max round-trip)
-        const val CHIRP_SAMPLES = 960      // 20 ms high-energy Blackman-Harris ultrasonic chirp
-        const val F_START_HZ = 18_400.0    // Above adult human hearing ceiling (~17-18 kHz)
-        const val F_END_HZ = 22_800.0      // Safely below 24 kHz Nyquist
-        const val MIN_RANGE_M = 0.35f      // Blank direct speaker-to-mic path (< 35 cm)
-        const val MAX_RANGE_M = 10.0f      // 10 meter physical surrounding bounce radius
+        const val FFT_SIZE = 4096
+        const val CHIRP_SAMPLES = 960
+        const val F_START_HZ = 18_400.0
+        const val F_END_HZ = 22_800.0
+        const val MIN_RANGE_M = 0.35f
+        const val MAX_RANGE_M = 10.0f
         const val MIC_BASELINE_M = 0.155f
         const val PROFILE_BINS = 64
+        const val SLOW_TIME_N = 32       // 32 pulses @ ~8 Hz PRF (~4.0s coherent window, 0.25 Hz bin spacing)
+        const val PRF_HZ = 8.0f
 
-        // FFT bin bounds for strict ultrasonic bandpass [18,000 Hz .. 23,200 Hz]
-        const val BP_BIN_LO = ((18_000.0 / SAMPLE_RATE) * FFT_SIZE).toInt() // 1536
-        const val BP_BIN_HI = ((23_200.0 / SAMPLE_RATE) * FFT_SIZE).toInt() // 1979
+        const val BP_BIN_LO = ((18_000.0 / SAMPLE_RATE) * FFT_SIZE).toInt()
+        const val BP_BIN_HI = ((23_200.0 / SAMPLE_RATE) * FFT_SIZE).toInt()
 
-        /** Pure Kotlin Radix-2 Cooley-Tukey in-place FFT (`inverse = false` -> FFT, `true` -> IFFT). */
         fun fftInPlace(re: FloatArray, im: FloatArray, inverse: Boolean) {
             val n = re.size
             var j = 0
@@ -160,22 +142,30 @@ class AcousticSonarEngine(private val context: Context) {
         }
     }
 
-    // Unit-amplitude normalized ultrasonic chirp & band-limited analytic conjugate template
     private val unitChirp = FloatArray(CHIRP_SAMPLES)
     private val txPcmMax = ShortArray(CHIRP_SAMPLES)
     private val txPcmLow = ShortArray(CHIRP_SAMPLES)
     private val refConjRe = FloatArray(FFT_SIZE)
     private val refConjIm = FloatArray(FFT_SIZE)
 
-    // Pre-allocated zero-GC DSP scratch buffers
+    // Pre-allocated zero-GC DSP buffers
     private val rxRe = FloatArray(FFT_SIZE)
     private val rxIm = FloatArray(FFT_SIZE)
-    private val staticBinRe = FloatArray(PROFILE_BINS)
-    private val staticBinIm = FloatArray(PROFILE_BINS)
-    private val staticBinMag = FloatArray(PROFILE_BINS)
+    private val envBuf = FloatArray(FFT_SIZE)
+
+    // 2D Slow-Time Circular Buffer [SLOW_TIME_N x PROFILE_BINS] for Range-Doppler FFT
+    private val slowRe = Array(PROFILE_BINS) { FloatArray(SLOW_TIME_N) }
+    private val slowIm = Array(PROFILE_BINS) { FloatArray(SLOW_TIME_N) }
+    private val slowHann = FloatArray(SLOW_TIME_N) { i ->
+        (0.5 * (1.0 - cos(2.0 * PI * i / (SLOW_TIME_N - 1)))).toFloat()
+    }
+    private val dopplerRe = FloatArray(SLOW_TIME_N)
+    private val dopplerIm = FloatArray(SLOW_TIME_N)
+    private var slowHead = 0
+    private var slowFilled = 0
+
     private val waterfallRange = FloatArray(32 * PROFILE_BINS)
     private val waterfallMti = FloatArray(32 * PROFILE_BINS)
-    private var staticReady = false
 
     @Volatile
     var powerMode: SonarPowerMode = SonarPowerMode.MAX
@@ -197,7 +187,6 @@ class AcousticSonarEngine(private val context: Context) {
         val tmpRe = FloatArray(FFT_SIZE)
         val tmpIm = FloatArray(FFT_SIZE)
 
-        // Exact 4-term Blackman-Harris window (-92 dB sidelobes -> zero audible onset/offset click!)
         val a0 = 0.35875; val a1 = 0.48829; val a2 = 0.14128; val a3 = 0.01168
         var energySum = 0.0
         for (i in 0 until CHIRP_SAMPLES) {
@@ -214,8 +203,6 @@ class AcousticSonarEngine(private val context: Context) {
         }
 
         fftInPlace(tmpRe, tmpIm, inverse = false)
-        // Energy-normalized one-sided analytic conjugate template strictly inside [BP_BIN_LO .. BP_BIN_HI]
-        // (Factor of 2 for analytic Hilbert signal; 0 everywhere outside ultrasonic band!)
         val invE = (2.0 / max(energySum, 1e-6)).toFloat()
         for (i in BP_BIN_LO..BP_BIN_HI) {
             refConjRe[i] = tmpRe[i] * invE
@@ -224,28 +211,25 @@ class AcousticSonarEngine(private val context: Context) {
     }
 
     fun resetStaticAcousticBaseline() {
-        java.util.Arrays.fill(staticBinRe, 0f)
-        java.util.Arrays.fill(staticBinIm, 0f)
-        java.util.Arrays.fill(staticBinMag, 0f)
-        java.util.Arrays.fill(waterfallRange, 0f)
-        java.util.Arrays.fill(waterfallMti, 0f)
-        staticReady = false
+        for (b in 0 until PROFILE_BINS) {
+            slowRe[b].fill(0f)
+            slowIm[b].fill(0f)
+        }
+        slowHead = 0
+        slowFilled = 0
+        waterfallRange.fill(0f)
+        waterfallMti.fill(0f)
     }
 
-    /**
-     * Exact pure-DSP analysis of one 48 kHz capture window.
-     * Separates audible passive room sounds (80 Hz–6 kHz) and active ultrasonic echoes (18.4–22.8 kHz).
-     */
     fun analyzeCapturedWindow(
         monoSamples: FloatArray,
         rightSamples: FloatArray? = null,
         activeMode: SonarPowerMode = powerMode,
     ): AcousticSonarSnapshot {
         val n = min(monoSamples.size, FFT_SIZE)
-        java.util.Arrays.fill(rxRe, 0f)
-        java.util.Arrays.fill(rxIm, 0f)
+        rxRe.fill(0f)
+        rxIm.fill(0f)
 
-        // Compute passive audible band energy (LPF ~4 kHz) while copying into FFT buffer
         var audibleSq = 0.0
         var lpf = 0f
         for (i in 0 until n) {
@@ -257,8 +241,6 @@ class AcousticSonarEngine(private val context: Context) {
         val audibleRms = sqrt(audibleSq / max(1, n)).toFloat()
         val ambientDb = (20.0 * log10(max(audibleRms.toDouble(), 1e-5))).toFloat().coerceIn(-90f, 0f)
         val audibleMotion = ((ambientDb + 58f) / 36f).coerceIn(0f, 1f)
-
-        // Stereo passive audible direction when sound occurs
         val passiveAzimuth = if (rightSamples != null && audibleMotion > 0.25f) {
             estimateAudibleStereoAngle(monoSamples, rightSamples)
         } else 0f
@@ -277,8 +259,7 @@ class AcousticSonarEngine(private val context: Context) {
             )
         }
 
-        // 1. Bandpass-Gated Analytic Hilbert Matched Filter:
-        //    Only bins [18.0 kHz .. 23.2 kHz] survive -> zero room noise, smooth ripple-free envelope!
+        // 1. Bandpass-Gated Analytic Hilbert Matched Filter [18.0 .. 23.2 kHz]
         fftInPlace(rxRe, rxIm, inverse = false)
         for (i in 0 until FFT_SIZE) {
             if (i in BP_BIN_LO..BP_BIN_HI) {
@@ -293,51 +274,43 @@ class AcousticSonarEngine(private val context: Context) {
         }
         fftInPlace(rxRe, rxIm, inverse = true)
 
-        // 2. Analytic envelope magnitude + direct-path speaker-to-mic peak lock
-        val env = FloatArray(FFT_SIZE)
         var directIdx = 0
         var directMax = 0f
         val directSearchEnd = min(FFT_SIZE / 2, 1800)
         for (i in 0 until FFT_SIZE) {
             val m = hypot(rxRe[i], rxIm[i])
-            env[i] = m
+            envBuf[i] = m
             if (i < directSearchEnd && m > directMax) {
                 directMax = m
                 directIdx = i
             }
         }
 
-        // Compute true ultrasonic noise floor from the quiet far tail [directIdx+2600 .. end] or median
-        val samplesPerMeter = (2f * SAMPLE_RATE) / SPEED_OF_SOUND // ~279.88 samples/m
+        val samplesPerMeter = (2f * SAMPLE_RATE) / SPEED_OF_SOUND
         val rStartSample = (directIdx + (MIN_RANGE_M * samplesPerMeter).toInt()).coerceIn(0, FFT_SIZE - 1)
         val rEndSample = (directIdx + (MAX_RANGE_M * samplesPerMeter).toInt()).coerceIn(rStartSample + 1, FFT_SIZE)
         val validSpan = rEndSample - rStartSample
 
-        // Compute robust 35th-percentile ultrasonic noise floor across the active echo window
         val floorSamples = FloatArray(min(256, max(16, validSpan)))
         val stride = max(1, validSpan / floorSamples.size)
         for (i in floorSamples.indices) {
-            floorSamples[i] = env[(rStartSample + i * stride).coerceIn(0, FFT_SIZE - 1)]
+            floorSamples[i] = envBuf[(rStartSample + i * stride).coerceIn(0, FFT_SIZE - 1)]
         }
         floorSamples.sort()
         val noiseFloor = max(floorSamples[(floorSamples.size * 0.35f).toInt()], 1e-6f)
         val directSnrDb = (20.0 * log10(max(directMax / noiseFloor, 1f).toDouble())).toFloat()
         val directLocked = directMax > 1e-4f && directSnrDb > 10.0f
 
-        // Direct-path phase reference so complex MTI cancels carrier phase drift between pulses!
         val dirRe = if (directLocked) rxRe[directIdx] / max(directMax, 1e-6f) else 1f
         val dirIm = if (directLocked) rxIm[directIdx] / max(directMax, 1e-6f) else 0f
 
-        // Stereo dual-mic ultrasonic GCC-PHAT lateral angle
-        val lateralAoA = if (rightSamples != null && directLocked) {
-            estimateUltrasonicStereoAngle(monoSamples, rightSamples, directIdx)
-        } else 0f
-
-        // 3. Extract 64 physical distance bins (0.35m .. 10.0m) in TRUE dB SNR above ultrasonic floor!
+        // 2. Range Profile + 2D Slow-Time FFT Range-Doppler Extraction
         val binSpanM = (MAX_RANGE_M - MIN_RANGE_M) / PROFILE_BINS
         val profileNorm = FloatArray(PROFILE_BINS)
         val snrDbBins = FloatArray(PROFILE_BINS)
         val mtiNorm = FloatArray(PROFILE_BINS)
+        val domFreqBins = FloatArray(PROFILE_BINS)
+        val peakSampleBins = IntArray(PROFILE_BINS)
         var maxPeakSnr = 0f
 
         if (directLocked) {
@@ -350,53 +323,78 @@ class AcousticSonarEngine(private val context: Context) {
                 var peakIdx = s0
                 var peakMag = 0f
                 for (s in s0 until s1) {
-                    if (env[s] > peakMag) {
-                        peakMag = env[s]
+                    if (envBuf[s] > peakMag) {
+                        peakMag = envBuf[s]
                         peakIdx = s
                     }
                 }
+                peakSampleBins[b] = peakIdx
 
-                // True SNR in dB with gentle range spreading bonus (+2 dB/octave beyond 1m)
                 val rMid = 0.5f * (r0 + r1)
                 val rawSnrDb = (20.0 * log10(max(peakMag / noiseFloor, 1f).toDouble())).toFloat()
                 val rangeGainDb = (3.5 * log10(max(rMid.toDouble(), 1.0))).toFloat()
                 val effSnrDb = max(0f, rawSnrDb + rangeGainDb - 2.5f)
                 snrDbBins[b] = effSnrDb
                 if (effSnrDb > maxPeakSnr) maxPeakSnr = effSnrDb
-
-                // Clean visual dynamic range: 0 dB -> 0.0, 26 dB -> 1.0 (NEVER flat-line saturated!)
                 profileNorm[b] = (effSnrDb / 26.0f).coerceIn(0f, 1f)
 
-                // Phase-coherent de-rotated complex sample at peak bin for sub-mm MTI motion detection!
+                // Phase-coherent de-rotated complex sample pushed into Slow-Time circular buffer
                 val zRe = (rxRe[peakIdx] * dirRe + rxIm[peakIdx] * dirIm) / noiseFloor
                 val zIm = (rxIm[peakIdx] * dirRe - rxRe[peakIdx] * dirIm) / noiseFloor
+                slowRe[b][slowHead] = zRe
+                slowIm[b][slowHead] = zIm
 
-                if (!staticReady) {
-                    staticBinRe[b] = zRe
-                    staticBinIm[b] = zIm
-                    staticBinMag[b] = effSnrDb
-                } else {
-                    val dRe = zRe - staticBinRe[b]
-                    val dIm = zIm - staticBinIm[b]
-                    val complexDelta = hypot(dRe, dIm)
-                    val deltaDb = (20.0 * log10(max(complexDelta, 1f).toDouble())).toFloat()
-                    val ampShiftDb = abs(effSnrDb - staticBinMag[b])
-                    // Require BOTH meaningful echo energy AND real complex phase/amplitude shift
-                    val mtiScore = if (effSnrDb > 4.5f) {
-                        ((deltaDb - 6.0f) * 0.045f + max(0f, ampShiftDb - 2.2f) * 0.08f).coerceIn(0f, 1f)
+                // Run Slow-Time FFT once we have >= 8 frames
+                if (slowFilled >= 8 && effSnrDb > 4.5f) {
+                    var meanRe = 0f
+                    var meanIm = 0f
+                    for (m in 0 until SLOW_TIME_N) {
+                        meanRe += slowRe[b][m]
+                        meanIm += slowIm[b][m]
+                    }
+                    meanRe /= SLOW_TIME_N
+                    meanIm /= SLOW_TIME_N
+
+                    // Subtract DC (Zero-Doppler static wall clutter) + apply Hann window
+                    for (m in 0 until SLOW_TIME_N) {
+                        val idx = (slowHead + 1 + m) % SLOW_TIME_N
+                        val w = slowHann[m]
+                        dopplerRe[m] = (slowRe[b][idx] - meanRe) * w
+                        dopplerIm[m] = (slowIm[b][idx] - meanIm) * w
+                    }
+                    fftInPlace(dopplerRe, dopplerIm, inverse = false)
+
+                    // Find peak non-zero Doppler bin (k = 1 .. SLOW_TIME_N/2)
+                    var bestK = 0
+                    var bestMag = 0f
+                    var sumMag = 0f
+                    val halfN = SLOW_TIME_N / 2
+                    for (k in 1..halfN) {
+                        val mPos = hypot(dopplerRe[k], dopplerIm[k])
+                        val mNeg = if (k < halfN) hypot(dopplerRe[SLOW_TIME_N - k], dopplerIm[SLOW_TIME_N - k]) else 0f
+                        val mTot = max(mPos, mNeg)
+                        sumMag += mTot
+                        if (mTot > bestMag) {
+                            bestMag = mTot
+                            bestK = k
+                        }
+                    }
+                    val avgDoppler = max(1e-5f, sumMag / halfN)
+                    val dopplerSnr = bestMag / avgDoppler
+                    val dopplerDb = (20.0 * log10(max(bestMag / SLOW_TIME_N, 1f).toDouble())).toFloat()
+
+                    // True dynamic energy requires BOTH spectral prominence AND real amplitude above floor
+                    mtiNorm[b] = if (dopplerSnr > 1.85f && dopplerDb > 3.5f) {
+                        ((dopplerDb - 3.0f) * 0.06f + (dopplerSnr - 1.8f) * 0.14f).coerceIn(0f, 1f)
                     } else 0f
-                    mtiNorm[b] = mtiScore
-
-                    // Slow adaptation of static wall complex baseline
-                    staticBinRe[b] = 0.88f * staticBinRe[b] + 0.12f * zRe
-                    staticBinIm[b] = 0.88f * staticBinIm[b] + 0.12f * zIm
-                    staticBinMag[b] = 0.88f * staticBinMag[b] + 0.12f * effSnrDb
+                    domFreqBins[b] = (bestK.toFloat() * PRF_HZ) / SLOW_TIME_N
                 }
             }
-            staticReady = true
+            slowHead = (slowHead + 1) % SLOW_TIME_N
+            if (slowFilled < SLOW_TIME_N) slowFilled++
         }
 
-        // 4. 1D Ordered-Statistic CFAR (OS-CFAR) + Acoustic Double-Bounce Multipath Suppressor!
+        // 3. OS-CFAR Peak Extraction + Per-Peak Localized Stereo AoA
         val peaks = ArrayList<AcousticBouncePeak>(8)
         var nearestWall = 0f
         if (directLocked) {
@@ -415,10 +413,8 @@ class AcousticSonarEngine(private val context: Context) {
                 val localSlice = neighbors.copyOf(nCnt).also { it.sort() }
                 val localMedian = if (nCnt > 0) localSlice[nCnt / 2] else 2f
 
-                // Require +5.0 dB prominence above local ultrasonic floor
                 if (snr > localMedian + 5.0f) {
                     val rMeters = MIN_RANGE_M + (b + 0.5f) * binSpanM
-                    // Suppress collinear double/triple acoustic multipath reverberation ghosts (r ~ 2*r0 or 3*r0)
                     val isHarmonicGhost = peaks.any { prev ->
                         val near2x = abs(rMeters - prev.rangeMeters * 2f) < 0.30f
                         val near3x = abs(rMeters - prev.rangeMeters * 3f) < 0.35f
@@ -426,24 +422,27 @@ class AcousticSonarEngine(private val context: Context) {
                     }
                     if (isHarmonicGhost) continue
 
-                    val isMoving = mtiNorm[b] > 0.38f
+                    // Per-peak localized stereo GCC-PHAT centered on this exact echo's sample index
+                    val peakAoA = if (rightSamples != null) {
+                        estimateLocalizedUltrasonicAngle(monoSamples, rightSamples, peakSampleBins[b])
+                    } else 0f
+
+                    val isMoving = mtiNorm[b] > 0.35f
                     peaks.add(
                         AcousticBouncePeak(
                             rangeMeters = rMeters,
                             snrDb = snr,
                             strength = (snr / 24.0f).coerceIn(0.15f, 1f),
                             isDynamicMti = isMoving,
-                            lateralAngleRad = lateralAoA,
+                            lateralAngleRad = peakAoA,
+                            dominantFreqHz = if (isMoving) domFreqBins[b] else 0f,
                         )
                     )
-                    if (nearestWall == 0f || rMeters < nearestWall) {
-                        nearestWall = rMeters
-                    }
+                    if (nearestWall == 0f || rMeters < nearestWall) nearestWall = rMeters
                 }
             }
             peaks.sortByDescending { it.snrDb }
 
-            // Scroll 32-row ultrasonic B-scan & MTI waterfalls for real-time Machine Spectrum View
             System.arraycopy(waterfallRange, PROFILE_BINS, waterfallRange, 0, 31 * PROFILE_BINS)
             System.arraycopy(profileNorm, 0, waterfallRange, 31 * PROFILE_BINS, PROFILE_BINS)
             System.arraycopy(waterfallMti, PROFILE_BINS, waterfallMti, 0, 31 * PROFILE_BINS)
@@ -470,20 +469,28 @@ class AcousticSonarEngine(private val context: Context) {
         )
     }
 
-    /** Dual-mic ultrasonic GCC-PHAT restricted strictly to 18.0–23.2 kHz for real lateral echo AoA. */
-    private fun estimateUltrasonicStereoAngle(left: FloatArray, right: FloatArray, directIdx: Int): Float {
-        val n = 512
-        val start = (directIdx + 110).coerceIn(0, max(0, min(left.size, right.size) - n))
+    /** Localized 256-sample ultrasonic GCC-PHAT centered on a specific echo peak for independent per-target AoA. */
+    private fun estimateLocalizedUltrasonicAngle(left: FloatArray, right: FloatArray, centerSample: Int): Float {
+        val n = 256
+        val maxStart = max(0, min(left.size, right.size) - n)
+        val start = (centerSample - n / 2).coerceIn(0, maxStart)
         if (left.size < start + n || right.size < start + n) return 0f
-        return gccPhatAngle(left, right, start, n, binLo = (18_000.0 * n / SAMPLE_RATE).toInt(), binHi = (23_200.0 * n / SAMPLE_RATE).toInt())
+        return gccPhatAngle(
+            left, right, start, n,
+            binLo = (18_000.0 * n / SAMPLE_RATE).toInt(),
+            binHi = (23_200.0 * n / SAMPLE_RATE).toInt(),
+        )
     }
 
-    /** Dual-mic passive audible GCC-PHAT (300 Hz – 4 kHz) for footsteps / voice / pet direction. */
     private fun estimateAudibleStereoAngle(left: FloatArray, right: FloatArray): Float {
         val n = 512
         val start = max(0, min(left.size, right.size) - n)
         if (left.size < n || right.size < n) return 0f
-        return gccPhatAngle(left, right, start, n, binLo = (300.0 * n / SAMPLE_RATE).toInt(), binHi = (4000.0 * n / SAMPLE_RATE).toInt())
+        return gccPhatAngle(
+            left, right, start, n,
+            binLo = (300.0 * n / SAMPLE_RATE).toInt(),
+            binHi = (4000.0 * n / SAMPLE_RATE).toInt(),
+        )
     }
 
     private fun gccPhatAngle(left: FloatArray, right: FloatArray, start: Int, n: Int, binLo: Int, binHi: Int): Float {
@@ -510,7 +517,7 @@ class AcousticSonarEngine(private val context: Context) {
             }
         }
         fftInPlace(lRe, lIm, inverse = true)
-        val maxLag = 21 // 0.155m / 343 * 48000
+        val maxLag = 21
         var bestLag = 0; var bestVal = -1f
         for (lag in -maxLag..maxLag) {
             val idx = (lag + n) % n
@@ -536,11 +543,8 @@ class AcousticSonarEngine(private val context: Context) {
             var track: AudioTrack? = null
             var isStereo = false
             try {
-                // UNPROCESSED is essential so Android voice-NS doesn't filter out 18-23 kHz ultrasound!
                 val sources = buildList {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        add(MediaRecorder.AudioSource.UNPROCESSED)
-                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) add(MediaRecorder.AudioSource.UNPROCESSED)
                     add(MediaRecorder.AudioSource.CAMCORDER)
                     add(MediaRecorder.AudioSource.MIC)
                 }
@@ -570,7 +574,6 @@ class AcousticSonarEngine(private val context: Context) {
                 }
 
                 val rec = recorder ?: return@launch
-
                 val trackBufBytes = max(
                     AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT),
                     CHIRP_SAMPLES * 4,
@@ -631,7 +634,7 @@ class AcousticSonarEngine(private val context: Context) {
                         pulseCounter++
                         latestSnapshot = analyzeCapturedWindow(monoFloat, rightFloat, modeNow)
                     }
-                    delay(40L) // ~8 ultrasonic sweeps/sec -> ~32 coherent bounces per 4-second epoch
+                    delay(40L)
                 }
             } catch (_: Throwable) {
                 latestSnapshot = AcousticSonarSnapshot(active = false)
